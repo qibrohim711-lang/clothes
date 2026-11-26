@@ -1,109 +1,87 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin } from 'lucide-react';
 import { branchesAPI } from '../../services/api';
 import { Branch } from '../../types';
+import { TextReveal, FadeInUp, ImageReveal, EditorialLink } from '../common/MotionPrimitives';
 
 export const AboutStoreSection: React.FC = () => {
   const [branches, setBranches] = useState<Branch[]>([]);
 
   useEffect(() => {
     let isMounted = true;
-    branchesAPI.getAll().then((data) => {
-      if (isMounted && data) {
-        setBranches(data);
-      }
-    }).catch(() => {});
+    branchesAPI
+      .getAll()
+      .then((data) => {
+        if (isMounted && data) setBranches(data);
+      })
+      .catch(() => {});
     return () => {
       isMounted = false;
     };
   }, []);
-  return (
-    <section className="py-24 bg-[#F8F8F8] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Editorial Visual */}
-          <div className="lg:col-span-6 relative">
-            <div className="aspect-[4/5] bg-stone-200 overflow-hidden shadow-xl border border-[#E5E5E5]">
-              <img
-                src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1200&q=85"
-                alt="STYLESTORE boutique interior"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {/* Overlay badge */}
-            <div className="absolute -bottom-6 -right-4 sm:-right-6 bg-white p-5 shadow-xl border border-[#E5E5E5] max-w-xs">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A46D] block mb-1">
-                Omni-Channel Retail
-              </span>
-              <h4 className="font-serif text-sm font-bold text-[#111111]">
-                {branches.length || 3} Flagship Salons
-              </h4>
-              <p className="text-xs text-[#767676] mt-1 font-light">
-                Same-day boutique collection & private tailoring across our salons.
-              </p>
-            </div>
-          </div>
 
-          {/* Text Story */}
-          <div className="lg:col-span-6 space-y-6">
-            <span className="text-[10px] font-bold tracking-widest uppercase text-[#C5A46D] block">
-              The House of STYLESTORE
+  return (
+    <section className="bg-[#FFFFFF]">
+      <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12">
+        {/* Left Studio Photograph */}
+        <div className="lg:col-span-6 lg:border-r border-b lg:border-b-0 border-[#E6E6E4] aspect-[4/5] lg:aspect-auto lg:min-h-[640px] overflow-hidden">
+          <ImageReveal
+            src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=85"
+            alt="STYLESTORE Architectural Studio"
+            className="w-full h-full"
+          />
+        </div>
+
+        {/* Right Editorial Philosophy */}
+        <div className="lg:col-span-6 px-5 sm:px-10 lg:px-16 py-16 sm:py-24 flex flex-col justify-between space-y-12">
+          <div className="space-y-6">
+            <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block">
+              House Philosophy
             </span>
 
-            <h2 className="font-serif text-3xl sm:text-5xl font-bold text-[#111111] tracking-tight leading-[1.15]">
-              Architectural purity, crafted for modern life.
-            </h2>
+            <TextReveal>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-light tracking-[-0.025em] leading-[1.1] text-[#0A0A0A]">
+                Material honesty meets <span className="font-serif italic">precision fit.</span>
+              </h2>
+            </TextReveal>
 
-            <p className="text-[#333333] text-sm sm:text-base leading-relaxed font-light">
-              We design enduring garments grounded in European minimalism, noble natural textiles, and bespoke Savile Row standard craftsmanship. By merging our physical salon fitting rooms with live digital inventory, STYLESTORE delivers an elevated luxury shopping experience.
-            </p>
+            <FadeInUp delay={0.1}>
+              <p className="text-xs sm:text-sm text-[#737373] font-light leading-relaxed max-w-md">
+                Designed around quiet luxury proportions, every garment unites natural Italian wool mills with real-time omni-channel inventory across our physical fitting salons.
+              </p>
+            </FadeInUp>
+          </div>
 
-            <div className="grid grid-cols-2 gap-4 py-3 border-y border-[#E5E5E5]">
-              <div>
-                <span className="font-serif text-2xl font-bold text-[#111111]">100%</span>
-                <p className="text-xs text-[#767676] mt-0.5">Traceable natural fibers from Biella & Mongolia</p>
-              </div>
-              <div>
-                <span className="font-serif text-2xl font-bold text-[#111111]">3 Salons</span>
-                <p className="text-xs text-[#767676] mt-0.5">Physical stores with real-time stock availability</p>
-              </div>
-            </div>
-
-            {/* Branches Pills */}
-            <div className="pt-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#767676] block mb-2">
-                Visit Our Flagships:
+          <FadeInUp delay={0.15} className="space-y-6">
+            <div className="border-t border-[#E6E6E4] pt-6">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block mb-4">
+                Flagship Locations ({branches.length})
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 {branches.map((b) => (
-                  <span
-                    key={b._id}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-[#E5E5E5] text-xs text-[#333333] font-medium"
-                  >
-                    <MapPin className="w-3 h-3 text-[#C5A46D]" />
-                    <span>{b.name}</span>
-                  </span>
+                  <div key={b._id} className="space-y-1">
+                    <p className="font-medium text-[#0A0A0A]">{b.name}</p>
+                    <p className="text-[11px] text-[#737373] font-light">{b.address}</p>
+                  </div>
                 ))}
               </div>
             </div>
 
-            <div className="pt-2 flex items-center gap-4">
-              <Link
+            <div className="flex items-center gap-8 pt-2">
+              <EditorialLink
                 to="/about"
-                className="inline-flex items-center gap-2 px-7 py-3.5 bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold tracking-wider uppercase transition-colors"
+                className="text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
               >
-                <span>Read Brand Story</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+                Read Atelier Story
+              </EditorialLink>
               <Link
                 to="/contact"
-                className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-[#111111] hover:text-[#C5A46D] transition-colors"
+                className="text-[11px] uppercase tracking-[0.18em] text-[#737373] hover:text-[#0A0A0A] transition-colors"
               >
-                <span>Store Locations</span>
+                Book Private Fitting
               </Link>
             </div>
-          </div>
+          </FadeInUp>
         </div>
       </div>
     </section>

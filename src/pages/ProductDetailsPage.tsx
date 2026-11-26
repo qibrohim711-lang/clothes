@@ -1,24 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import {
-  Heart,
-  ShoppingBag,
-  Star,
-  Shield,
-  Truck,
-  RotateCcw,
-  Ruler,
-  X,
-  MessageSquarePlus,
-  ArrowRight,
-  Store,
-} from 'lucide-react';
+import { Heart, ChevronDown, Ruler, X, MessageSquarePlus, Star } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { productsAPI, branchesAPI, reviewsAPI } from '../services/api';
 import { Review, UserReviewSubmission, Product, Branch } from '../types';
 import {
   formatCurrency,
   calculateDiscountPercentage,
-  calculateSavings,
   formatDate,
   getCategoryName,
   getCategoryIdString,
@@ -33,8 +21,9 @@ import { useToast } from '../context/ToastContext';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { ErrorState } from '../components/common/ErrorState';
 import { ProductCard } from '../components/common/ProductCard';
+import { ImageReveal, StaggerGrid, StaggerItem, LUXURY_EASE } from '../components/common/MotionPrimitives';
 
-type InfoTab = 'details' | 'availability' | 'reviews';
+type AccordionSection = 'description' | 'branches' | 'shipping' | 'reviews';
 
 export const ProductDetailsPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -74,28 +63,17 @@ export const ProductDetailsPage: React.FC = () => {
     };
   }, [slug]);
 
-  // Gallery state
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-
-  // Variant selections
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('');
+  const [openAccordion, setOpenAccordion] = useState<AccordionSection>('description');
 
-  // Branch stock selector
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(() => branches[0]?._id || 'br_001');
-
-  // Active info tab
-  const [activeTab, setActiveTab] = useState<InfoTab>('details');
-
-  // Modals
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-
-  // Reviews state
   const [reviewsList, setReviewsList] = useState<Review[]>([]);
 
-  // New review form
   const [newReview, setNewReview] = useState<UserReviewSubmission>({
     author: '',
     rating: 5,
@@ -104,16 +82,12 @@ export const ProductDetailsPage: React.FC = () => {
     fitFeedback: 'True to Size',
   });
 
-  // Available colors & sizes calculations
-  const colorOptions = useMemo(() => {
-    return product ? getAvailableColors(product) : [];
-  }, [product]);
+  const colorOptions = useMemo(() => (product ? getAvailableColors(product) : []), [product]);
+  const sizeOptions = useMemo(
+    () => (product ? getAvailableSizesForColor(product, selectedColor) : []),
+    [product, selectedColor]
+  );
 
-  const sizeOptions = useMemo(() => {
-    return product ? getAvailableSizesForColor(product, selectedColor) : [];
-  }, [product, selectedColor]);
-
-  // Initialize variant defaults when product loads
   useEffect(() => {
     if (product) {
       const colors = getAvailableColors(product);
@@ -127,26 +101,26 @@ export const ProductDetailsPage: React.FC = () => {
       setQuantity(1);
       setActiveImageIndex(0);
       setReviewsList(product.reviews || []);
-      if (branches.length > 0) {
+      if (branches.length > 0 && !selectedBranchId) {
         setSelectedBranchId(branches[0]._id);
       }
     }
-  }, [product, branches]);
+  }, [product, branches, selectedBranchId]);
 
   if (isLoading) {
     return (
-      <div className="py-24 flex justify-center items-center min-h-[60vh]">
-        <div className="w-8 h-8 border-2 border-[#111111] border-t-[#C5A46D] rounded-full animate-spin" />
+      <div className="py-32 flex justify-center items-center min-h-[60vh] bg-[#FFFFFF]">
+        <div className="w-6 h-6 border border-[#0A0A0A] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="py-20 max-w-7xl mx-auto px-4">
+      <div className="py-20 max-w-[1440px] mx-auto px-5">
         <ErrorState
-          title="Product Not Found"
-          message="The fashion piece you are looking for may have been archived or is no longer available in this season's catalog."
+          title="Piece Unavailable"
+          message="This silhouette may have been archived from the current seasonal edition."
         />
       </div>
     );
@@ -154,28 +128,25 @@ export const ProductDetailsPage: React.FC = () => {
 
   const isFav = isFavorite(product._id);
   const discountPercent = calculateDiscountPercentage(product.price, product.discountPrice);
-  const savings = calculateSavings(product.price, product.discountPrice);
   const categoryName = getCategoryName(product.categoryId);
   const categoryIdStr = getCategoryIdString(product.categoryId);
-
   const currentColorObj = colorOptions.find((c) => c.color === selectedColor) || colorOptions[0];
 
-  // Stock calculations
   const availableStockForSelection = getVariantStock(product, selectedColor, selectedSize);
   const isVariantOutOfStock = availableStockForSelection <= 0;
 
-  // Selected branch stock
   const selectedBranchObj = branches.find((b) => b._id === selectedBranchId) || branches[0];
-  const stockAtSelectedBranch = getVariantStock(product, selectedColor, selectedSize, selectedBranchId);
+  const stockAtSelectedBranch = selectedBranchObj
+    ? getVariantStock(product, selectedColor, selectedSize, selectedBranchObj._id)
+    : availableStockForSelection;
 
   const displayedSimilarProducts: Product[] = similarProducts.slice(0, 4);
 
   const handleColorSelect = (color: string) => {
     setSelectedColor(color);
     const newSizes = getAvailableSizesForColor(product, color);
-    const currentlySelectedStillInStock = newSizes.find((s) => s.size === selectedSize && s.inStock);
-
-    if (!currentlySelectedStillInStock) {
+    const stillInStock = newSizes.find((s) => s.size === selectedSize && s.inStock);
+    if (!stillInStock) {
       const firstInStock = newSizes.find((s) => s.inStock)?.size || newSizes[0]?.size || '';
       setSelectedSize(firstInStock);
     }
@@ -186,8 +157,8 @@ export const ProductDetailsPage: React.FC = () => {
     if (!selectedColor || !selectedSize) {
       showToast({
         type: 'error',
-        title: 'Please Select Color & Size',
-        message: 'Kindly choose your preferred color and size before adding to bag.',
+        title: 'Selection Required',
+        message: 'Select a color and size before adding to bag.',
       });
       return;
     }
@@ -196,7 +167,7 @@ export const ProductDetailsPage: React.FC = () => {
       showToast({
         type: 'error',
         title: 'Out of Stock',
-        message: `The ${product.name} in ${selectedColor} (${selectedSize}) is currently unavailable.`,
+        message: `${product.name} in ${selectedColor} (${selectedSize}) is currently sold out.`,
       });
       return;
     }
@@ -205,12 +176,12 @@ export const ProductDetailsPage: React.FC = () => {
       productId: product._id,
       name: product.name,
       slug: product.slug,
-      image: product.images[activeImageIndex] || product.images[0],
+      image: product.images[0],
       price: product.discountPrice || product.price,
       discountPrice: product.discountPrice,
       originalPrice: product.discountPrice ? product.price : undefined,
       color: selectedColor,
-      colorHex: currentColorObj?.colorHex || '#111111',
+      colorHex: currentColorObj?.colorHex || '#0A0A0A',
       size: selectedSize,
       quantity,
       maxStock: availableStockForSelection,
@@ -220,39 +191,29 @@ export const ProductDetailsPage: React.FC = () => {
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReview.author.trim() || !newReview.comment.trim() || !newReview.title.trim()) {
-      showToast({
-        type: 'error',
-        title: 'Incomplete Review',
-        message: 'Please complete all fields.',
-      });
+    if (!newReview.comment.trim()) {
+      showToast({ type: 'error', title: 'Comment Required', message: 'Please write your review commentary.' });
       return;
     }
 
     if (!isAuthenticated) {
-      showToast({
-        type: 'info',
-        title: 'Authentication Required',
-        message: 'Please sign in to publish a verified client review.',
-      });
+      showToast({ type: 'info', title: 'Sign In Required', message: 'Sign in to publish a verified review.' });
       return;
     }
 
     try {
-      if (product?._id) {
-        const res = await reviewsAPI.create(product._id, newReview.rating, newReview.comment.trim());
-        if (res.productRating) {
-          setProduct((prev) =>
-            prev ? { ...prev, rating: res.productRating, reviewCount: res.productReviewCount } : prev
-          );
-        }
+      const res = await reviewsAPI.create(product._id, newReview.rating, newReview.comment.trim());
+      if (res.productRating) {
+        setProduct((prev) =>
+          prev ? { ...prev, rating: res.productRating, reviewCount: res.productReviewCount } : prev
+        );
       }
 
       const createdReview: Review = {
-        _id: `rev_usr_${Date.now()}`,
-        author: user ? `${user.firstName} ${user.lastName}`.trim() : newReview.author.trim(),
+        _id: `rev_${Date.now()}`,
+        author: user ? `${user.firstName} ${user.lastName}`.trim() : 'Verified Client',
         rating: newReview.rating,
-        date: new Date().toISOString().split('T')[0],
+        date: new Date().toISOString(),
         title: newReview.title.trim(),
         comment: newReview.comment.trim(),
         verifiedPurchase: true,
@@ -261,663 +222,553 @@ export const ProductDetailsPage: React.FC = () => {
 
       setReviewsList((prev) => [createdReview, ...prev]);
       setIsReviewModalOpen(false);
-      setNewReview({
-        author: '',
-        rating: 5,
-        title: '',
-        comment: '',
-        fitFeedback: 'True to Size',
-      });
-
-      showToast({
-        type: 'success',
-        title: 'Review Published',
-        message: 'Thank you for contributing your client review.',
-      });
-    } catch (err: any) {
-      showToast({
-        type: 'error',
-        title: 'Submission Error',
-        message: err?.response?.data?.message || 'Could not publish review. Please try again.',
-      });
+      setNewReview({ author: '', rating: 5, title: '', comment: '', fitFeedback: 'True to Size' });
+      showToast({ type: 'success', title: 'Review Published', message: 'Thank you for your feedback.' });
+    } catch {
+      showToast({ type: 'error', title: 'Error', message: 'Could not submit review.' });
     }
   };
 
+  const toggleAccordion = (sec: AccordionSection) => {
+    setOpenAccordion((prev) => (prev === sec ? sec : sec));
+  };
+
   return (
-    <div className="bg-[#F8F8F8] py-6 sm:py-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation */}
+    <div className="bg-[#FFFFFF]">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pt-6 pb-20">
         <Breadcrumbs
           items={[
-            { label: 'Catalog', href: '/catalog' },
+            { label: product.gender, href: `/catalog?gender=${product.gender}` },
             { label: categoryName, href: `/catalog?category=${categoryIdStr}` },
             { label: product.name },
           ]}
         />
 
-        {/* Top Product Hero (Gallery + Purchase Panel) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 mt-6">
-          {/* Left: Gallery & Thumbnails (7 Cols) */}
-          <div className="lg:col-span-7 space-y-4">
-            {/* Main Stage Image (aspect-[3/4]) */}
-            <div className="relative aspect-[3/4] w-full bg-white border border-[#E5E5E5] overflow-hidden shadow-xs">
-              <img
-                src={product.images[activeImageIndex] || product.images[0]}
-                alt={product.name}
-                className="w-full h-full object-cover object-center transition-all duration-300"
-              />
-
-              {/* Badges */}
-              <div className="absolute top-4 left-4 flex flex-col gap-1.5 z-10">
-                {product.discountPrice && (
-                  <span className="px-3 py-1 text-xs font-bold tracking-wider uppercase bg-[#C5A46D] text-white shadow-xs">
-                    Sale -{discountPercent}%
-                  </span>
-                )}
-                {product.isNewArrival && !product.discountPrice && (
-                  <span className="px-3 py-1 text-xs font-bold tracking-wider uppercase bg-[#111111] text-white">
-                    New Arrival
-                  </span>
-                )}
-                {product.isBestSeller && (
-                  <span className="px-3 py-1 text-xs font-bold tracking-wider uppercase bg-white/95 text-[#111111] border border-[#E5E5E5]">
-                    Best Seller
-                  </span>
-                )}
-              </div>
-
-              {/* Wishlist Button */}
-              <button
-                onClick={() => toggleFavorite(product)}
-                aria-label={isFav ? 'Remove from wishlist' : 'Add to wishlist'}
-                className={`absolute top-4 right-4 p-3 rounded-full backdrop-blur-md transition-all shadow-md ${
-                  isFav
-                    ? 'bg-white text-red-600'
-                    : 'bg-white/80 text-[#333333] hover:bg-white hover:text-red-500'
-                }`}
-              >
-                <Heart className={`w-5 h-5 ${isFav ? 'fill-red-600' : ''}`} />
-              </button>
+        {/* Editorial Vertical Gallery (Left) + Sticky Purchase Panel (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 mt-6 items-start">
+          {/* Left 7 Cols: Vertical High-Fashion Gallery on Desktop / Swapper on Mobile */}
+          <div className="lg:col-span-7">
+            {/* Desktop Vertical Lookbook Stack */}
+            <div className="hidden lg:flex flex-col gap-4">
+              {product.images.map((img, idx) => (
+                <ImageReveal
+                  key={idx}
+                  src={img}
+                  alt={`${product.name} view ${idx + 1}`}
+                  immediate={idx === 0}
+                  className="aspect-[3/4] w-full bg-[#F4F4F2]"
+                />
+              ))}
             </div>
 
-            {/* Clickable Thumbnail Gallery */}
-            {product.images.length > 1 && (
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
-                {product.images.map((img, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setActiveImageIndex(index)}
-                    className={`aspect-square overflow-hidden bg-white border-2 transition-all ${
-                      activeImageIndex === index
-                        ? 'border-[#111111]'
-                        : 'border-[#E5E5E5] opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={img} alt="" className="w-full h-full object-cover object-center" />
-                  </button>
-                ))}
+            {/* Mobile Single-Stage + Thumbnails */}
+            <div className="lg:hidden space-y-3">
+              <div className="aspect-[3/4] w-full bg-[#F4F4F2] overflow-hidden">
+                <img
+                  src={product.images[activeImageIndex] || product.images[0]}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                />
               </div>
-            )}
+              {product.images.length > 1 && (
+                <div className="grid grid-cols-5 gap-2">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setActiveImageIndex(idx)}
+                      className={`aspect-[3/4] bg-[#F4F4F2] border ${
+                        activeImageIndex === idx ? 'border-[#0A0A0A]' : 'border-[#E6E6E4] opacity-60'
+                      }`}
+                    >
+                      <img src={img} alt="" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* Right: Information & Action Panel (5 Cols) */}
-          <div className="lg:col-span-5 flex flex-col bg-white p-6 sm:p-8 border border-[#E5E5E5] shadow-xs">
-            <div className="border-b border-[#E5E5E5] pb-6 mb-6">
-              {/* Brand & SKU */}
-              <div className="flex items-center justify-between text-xs font-bold tracking-widest uppercase text-[#C5A46D] mb-1">
+          {/* Right 5 Cols: Sticky Purchase Column */}
+          <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-7 pt-2">
+            {/* Header Info */}
+            <div className="border-b border-[#E6E6E4] pb-6 space-y-3">
+              <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-[#737373]">
                 <span>{product.brand}</span>
-                <span className="text-[#767676] font-normal">SKU: {product.sku}</span>
+                <span>SKU {product.sku}</span>
               </div>
 
-              {/* Product Name */}
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] leading-tight mb-3">
+              <h1 className="text-2xl sm:text-3xl font-light tracking-[-0.02em] text-[#0A0A0A]">
                 {product.name}
               </h1>
 
-              {/* Rating Snippet */}
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setActiveTab('reviews')}
-                  className="flex items-center gap-1.5 text-xs text-[#333333] hover:text-[#C5A46D] transition-colors"
-                >
-                  <div className="flex items-center text-amber-500">
-                    <Star className="w-4 h-4 fill-amber-400" />
-                  </div>
-                  <span className="font-bold">{product.rating.toFixed(1)}</span>
-                  <span className="text-[#767676]">({reviewsList.length} client reviews)</span>
-                </button>
-                <span className="text-stone-300">•</span>
-                <span className="text-xs text-stone-500 uppercase tracking-wider font-semibold">
-                  {categoryName}
-                </span>
-              </div>
-
-              {/* Pricing (Base Price & Discount Price with percentage off badge) */}
-              <div className="mt-5 flex items-baseline gap-3">
-                {product.discountPrice ? (
+              <div className="flex items-baseline gap-3 pt-1 tabular-nums">
+                {product.discountPrice && product.discountPrice < product.price ? (
                   <>
-                    <span className="font-serif text-3xl font-bold text-[#111111]">
+                    <span className="text-xl font-medium text-[#991B1B]">
                       {formatCurrency(product.discountPrice)}
                     </span>
-                    <span className="text-lg text-[#767676] line-through">
+                    <span className="text-sm text-[#737373] line-through">
                       {formatCurrency(product.price)}
                     </span>
-                    <span className="text-xs font-bold text-[#C5A46D] bg-[#F8F4EE] px-2.5 py-1 uppercase tracking-wider border border-[#C5A46D]">
-                      Save {formatCurrency(savings)} (-{discountPercent}%)
+                    <span className="text-[10px] uppercase tracking-[0.16em] text-[#991B1B] ml-1">
+                      (-{discountPercent}%)
                     </span>
                   </>
                 ) : (
-                  <span className="font-serif text-3xl font-bold text-[#111111]">
+                  <span className="text-xl font-medium text-[#0A0A0A]">
                     {formatCurrency(product.price)}
                   </span>
                 )}
               </div>
-
-              {/* Description */}
-              <p className="mt-4 text-xs sm:text-sm text-[#333333] leading-relaxed font-light">
-                {product.description}
-              </p>
             </div>
 
-            {/* Interactive Selectors */}
-            <div className="space-y-6">
-              {/* Color Selector (Unavailable colors disabled/crossed out) */}
-              <div>
-                <div className="flex justify-between items-center text-xs font-semibold text-[#111111] mb-2.5">
-                  <span>
-                    Color: <strong className="text-[#111111]">{selectedColor}</strong>
-                  </span>
-                </div>
-                <div className="flex items-center gap-2.5">
-                  {colorOptions.map((c) => {
-                    const isSelected = selectedColor === c.color;
-                    const isOutOfStockColor = !c.inStock;
-                    return (
-                      <button
-                        key={c.color}
-                        disabled={isOutOfStockColor}
-                        onClick={() => handleColorSelect(c.color)}
-                        className={`w-7 h-7 rounded-full border-2 transition-all flex items-center justify-center relative ${
-                          isSelected
-                            ? 'ring-2 ring-offset-2 ring-[#111111] scale-105'
-                            : 'border-[#E5E5E5] hover:scale-105'
-                        } ${isOutOfStockColor ? 'opacity-30 cursor-not-allowed' : ''}`}
-                        style={{ backgroundColor: c.colorHex }}
-                        title={`${c.color} ${isOutOfStockColor ? '(Sold out)' : ''}`}
-                      >
-                        {isOutOfStockColor && (
-                          <span className="absolute w-full h-0.5 bg-red-600 rotate-45 pointer-events-none" />
-                        )}
-                        {isSelected && !isOutOfStockColor && (
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              c.colorHex.toLowerCase() === '#ffffff' ? 'bg-black' : 'bg-white'
-                            }`}
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Size Selector (Unavailable sizes where stock === 0 visually crossed out and disabled) */}
-              <div>
-                <div className="flex justify-between items-center text-xs font-semibold text-[#111111] mb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span>Select Size</span>
-                    <span className={`text-[11px] ${isVariantOutOfStock ? 'text-red-600 font-semibold' : 'text-[#767676] font-normal'}`}>
-                      {isVariantOutOfStock ? 'Sold Out in this color' : `Stock: ${availableStockForSelection} available`}
-                    </span>
-                  </div>
-                  <button
-                    onClick={() => setIsSizeGuideOpen(true)}
-                    className="flex items-center gap-1 text-xs text-[#C5A46D] hover:underline"
-                  >
-                    <Ruler className="w-3.5 h-3.5" />
-                    <span>Size Guide</span>
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {sizeOptions.map((s) => {
-                    const isSelected = selectedSize === s.size;
-                    const isOutOfStockSize = !s.inStock;
-                    return (
-                      <button
-                        key={s.size}
-                        disabled={isOutOfStockSize}
-                        onClick={() => {
-                          setSelectedSize(s.size);
-                          setQuantity(1);
-                        }}
-                        className={`px-4 py-2.5 text-xs font-semibold border transition-all ${
-                          isSelected && !isOutOfStockSize
-                            ? 'bg-[#111111] text-white border-[#111111]'
-                            : isOutOfStockSize
-                            ? 'border-[#E5E5E5] text-[#767676] line-through bg-[#F8F8F8] opacity-40 cursor-not-allowed'
-                            : 'border-[#E5E5E5] text-[#111111] hover:border-[#111111] bg-white'
-                        }`}
-                      >
-                        {s.size}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Branch Availability Selector (Dropdown of store branches showing exact stock for selected branch, color, and size) */}
-              <div className="p-4 bg-[#F8F8F8] border border-[#E5E5E5] space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#111111] flex items-center gap-1.5">
-                    <Store className="w-4 h-4 text-[#C5A46D]" />
-                    <span>Branch Stock Availability</span>
-                  </span>
-                  <span
-                    className={`text-[10px] font-bold uppercase px-2 py-0.5 ${
-                      stockAtSelectedBranch > 0
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-stone-200 text-[#767676]'
-                    }`}
-                  >
-                    {stockAtSelectedBranch > 0 ? `${stockAtSelectedBranch} In Stock` : 'Out of Stock Here'}
-                  </span>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] text-[#767676] block">Select Retail Boutique:</label>
-                  <select
-                    value={selectedBranchId}
-                    onChange={(e) => setSelectedBranchId(e.target.value)}
-                    className="w-full text-xs font-semibold bg-white border border-[#E5E5E5] p-2 text-[#111111] focus:outline-none focus:border-[#111111] cursor-pointer"
-                  >
-                    {branches.map((b) => {
-                      const branchStockQty = getVariantStock(product, selectedColor, selectedSize, b._id);
-                      return (
-                        <option key={b._id} value={b._id}>
-                          {b.name} ({branchStockQty > 0 ? `${branchStockQty} available` : 'Sold out'})
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {selectedBranchObj && (
-                  <div className="text-[11px] text-[#767676] flex items-center justify-between pt-1 border-t border-[#E5E5E5]">
-                    <span>{selectedBranchObj.address}</span>
-                    <span className="font-medium text-[#111111]">{selectedBranchObj.phone}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Quantity Selector & Action Buttons */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center gap-3">
-                  {/* Quantity selector (respects available stock) */}
-                  <div className="flex items-center border border-[#E5E5E5] h-12 bg-white">
+            {/* Color Selection */}
+            <div className="space-y-3">
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block">
+                Color — <strong className="text-[#0A0A0A] font-medium">{selectedColor}</strong>
+              </span>
+              <div className="flex items-center gap-3">
+                {colorOptions.map((c) => {
+                  const isSelected = selectedColor === c.color;
+                  const disabled = !c.inStock;
+                  return (
                     <button
-                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="px-4 text-[#333333] hover:bg-[#F8F8F8] text-base font-semibold"
-                      disabled={quantity <= 1 || isVariantOutOfStock}
-                      aria-label="Decrease quantity"
-                    >
-                      -
-                    </button>
-                    <span className="px-3 text-xs font-bold text-[#111111]">{quantity}</span>
-                    <button
-                      onClick={() => setQuantity((q) => Math.min(availableStockForSelection, q + 1))}
-                      className="px-4 text-[#333333] hover:bg-[#F8F8F8] text-base font-semibold"
-                      disabled={quantity >= availableStockForSelection || isVariantOutOfStock}
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
-                  </div>
-
-                  {/* Add to Cart button */}
-                  <button
-                    onClick={handleAddToCart}
-                    disabled={isVariantOutOfStock}
-                    className={`flex-1 h-12 flex items-center justify-center gap-2 text-xs font-semibold tracking-wider uppercase transition-all shadow-md ${
-                      isVariantOutOfStock
-                        ? 'bg-[#E5E5E5] text-[#767676] cursor-not-allowed'
-                        : 'bg-[#111111] hover:bg-[#222222] text-white'
-                    }`}
-                  >
-                    <ShoppingBag className="w-4 h-4" />
-                    <span>{isVariantOutOfStock ? 'Out of Stock' : 'Add to Shopping Bag'}</span>
-                  </button>
-
-                  {/* Add to Favorites toggle button */}
-                  <button
-                    onClick={() => toggleFavorite(product)}
-                    className={`h-12 w-12 flex items-center justify-center border transition-colors ${
-                      isFav
-                        ? 'border-red-200 bg-red-50 text-red-600'
-                        : 'border-[#E5E5E5] text-[#333333] hover:bg-[#F8F8F8]'
-                    }`}
-                    aria-label="Save to Wishlist"
-                  >
-                    <Heart className={`w-5 h-5 ${isFav ? 'fill-red-600' : ''}`} />
-                  </button>
-                </div>
-              </div>
-
-              {/* Guarantees Box */}
-              <div className="grid grid-cols-3 gap-2 pt-4 border-t border-[#E5E5E5] text-[11px] text-[#767676] text-center">
-                <div className="flex flex-col items-center gap-1 p-2">
-                  <Truck className="w-4 h-4 text-[#111111]" />
-                  <span>Free Shipping Over $200</span>
-                </div>
-                <div className="flex flex-col items-center gap-1 p-2">
-                  <RotateCcw className="w-4 h-4 text-[#111111]" />
-                  <span>30-Day Returns</span>
-                </div>
-                <div className="flex flex-col items-center gap-1 p-2">
-                  <Shield className="w-4 h-4 text-[#111111]" />
-                  <span>Authenticity Guaranteed</span>
-                </div>
+                      key={c.color}
+                      disabled={disabled}
+                      onClick={() => handleColorSelect(c.color)}
+                      className={`w-7 h-7 rounded-full border relative transition-all ${
+                        isSelected
+                          ? 'ring-1 ring-offset-2 ring-[#0A0A0A] border-[#0A0A0A]'
+                          : 'border-[#E6E6E4]'
+                      } ${disabled ? 'opacity-25 cursor-not-allowed' : ''}`}
+                      style={{ backgroundColor: c.colorHex }}
+                      title={c.color}
+                    />
+                  );
+                })}
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Detailed Information Tabs */}
-        <div className="mt-16 bg-white p-8 border border-[#E5E5E5] shadow-xs">
-          <div className="flex items-center gap-6 border-b border-[#E5E5E5] pb-4">
-            <button
-              onClick={() => setActiveTab('details')}
-              className={`font-serif text-base sm:text-lg font-medium transition-colors pb-1 ${
-                activeTab === 'details'
-                  ? 'text-[#111111] font-bold border-b-2 border-[#111111]'
-                  : 'text-[#767676] hover:text-[#111111]'
-              }`}
-            >
-              Product Specifications
-            </button>
-
-            <button
-              onClick={() => setActiveTab('availability')}
-              className={`font-serif text-base sm:text-lg font-medium transition-colors pb-1 ${
-                activeTab === 'availability'
-                  ? 'text-[#111111] font-bold border-b-2 border-[#111111]'
-                  : 'text-[#767676] hover:text-[#111111]'
-              }`}
-            >
-              All 3 Branch Stock Levels
-            </button>
-
-            <button
-              onClick={() => setActiveTab('reviews')}
-              className={`font-serif text-base sm:text-lg font-medium transition-colors pb-1 ${
-                activeTab === 'reviews'
-                  ? 'text-[#111111] font-bold border-b-2 border-[#111111]'
-                  : 'text-[#767676] hover:text-[#111111]'
-              }`}
-            >
-              Reviews ({reviewsList.length})
-            </button>
-          </div>
-
-          <div className="py-6">
-            {activeTab === 'details' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-xs text-[#333333]">
-                <div className="space-y-3">
-                  <h4 className="font-serif text-base font-bold text-[#111111]">Garment Narrative</h4>
-                  <p className="leading-relaxed font-light">{product.description}</p>
-                  <p className="leading-relaxed font-light">
-                    Engineered according to modern architectural proportions. Made for lasting durability, effortless layering, and superior comfort.
-                  </p>
-                </div>
-                <div className="space-y-3">
-                  <h4 className="font-serif text-base font-bold text-[#111111]">Technical Attributes</h4>
-                  <ul className="space-y-2 text-[#333333]">
-                    <li>• Brand: <strong>{product.brand}</strong></li>
-                    <li>• SKU Reference: <strong>{product.sku}</strong></li>
-                    <li>• Department: <strong>{product.gender}</strong></li>
-                    <li>• Seasonality: <strong>{product.season}</strong></li>
-                    <li>• Category: <strong>{categoryName}</strong></li>
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'availability' && (
-              <div className="space-y-4">
-                <h4 className="font-serif text-base font-bold text-[#111111]">
-                  Full Multi-Store Inventory Breakdown for {selectedColor} / {selectedSize}
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {branches.map((branch) => {
-                    const stock = getVariantStock(product, selectedColor, selectedSize, branch._id);
-                    return (
-                      <div key={branch._id} className="p-4 border border-[#E5E5E5] bg-[#F8F8F8] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <h5 className="font-serif text-sm font-bold text-[#111111]">{branch.name}</h5>
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 ${
-                              stock > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-                            }`}
-                          >
-                            {stock > 0 ? `${stock} In Stock` : 'Sold Out'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#767676]">{branch.address}</p>
-                        <p className="text-[11px] text-[#767676] font-medium">{branch.phone}</p>
-                        <p className="text-[10px] text-[#767676] pt-1 border-t border-[#E5E5E5]">{branch.workingHours}</p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'reviews' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-[#E5E5E5]">
-                  <div>
-                    <h4 className="font-serif text-xl font-bold text-[#111111]">Customer Reviews</h4>
-                    <p className="text-xs text-[#767676] mt-0.5">Overall aggregate score: {product.rating.toFixed(1)} / 5.0</p>
-                  </div>
-                  <button
-                    onClick={() => setIsReviewModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#111111] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#222222]"
-                  >
-                    <MessageSquarePlus className="w-4 h-4" />
-                    <span>Write Review</span>
-                  </button>
-                </div>
-
-                {reviewsList.length === 0 ? (
-                  <p className="text-xs text-[#767676] py-4">No reviews yet for this piece. Be the first client to review it!</p>
-                ) : (
-                  <div className="space-y-4">
-                    {reviewsList.map((rev) => {
-                      const rawCust = (rev as unknown as { customerId?: { firstName?: string; lastName?: string } }).customerId;
-                      const authorName =
-                        rev.author ||
-                        (rawCust ? `${rawCust.firstName || ''} ${rawCust.lastName || ''}`.trim() : 'Verified Client');
-                      const reviewDate = rev.date || (rev as unknown as { createdAt?: string }).createdAt || new Date().toISOString();
-
-                      return (
-                        <div key={rev._id} className="p-4 border border-[#E5E5E5] space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="font-semibold text-xs text-[#111111]">{authorName}</span>
-                            <span className="text-[11px] text-[#767676]">{formatDate(reviewDate)}</span>
-                          </div>
-                          <div className="flex text-amber-500">
-                            {Array.from({ length: rev.rating }).map((_, i) => (
-                              <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                            ))}
-                          </div>
-                          {rev.title && (
-                            <h5 className="font-serif text-sm font-semibold text-[#111111]">{rev.title}</h5>
-                          )}
-                          <p className="text-xs text-[#333333] font-light leading-relaxed">{rev.comment}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Similar Products Section */}
-        {displayedSimilarProducts.length > 0 && (
-          <div className="mt-16 pt-12 border-t border-[#E5E5E5]">
-            <div className="flex items-center justify-between mb-8">
-              <div>
-                <span className="text-[10px] font-bold tracking-widest uppercase text-[#C5A46D] block mb-1">
-                  Recommendations
+            {/* Sharp 1px Size Boxes with Diagonal Strike Line on Sold Out */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em]">
+                <span className="text-[#737373]">
+                  Select Size —{' '}
+                  <strong className={isVariantOutOfStock ? 'text-[#991B1B]' : 'text-[#0A0A0A] font-medium'}>
+                    {isVariantOutOfStock ? 'Sold Out' : `${availableStockForSelection} Available`}
+                  </strong>
                 </span>
-                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#111111]">
-                  Similar Products
-                </h3>
+
+                <button
+                  onClick={() => setIsSizeGuideOpen(true)}
+                  className="inline-flex items-center gap-1 text-[#0A0A0A] hover:opacity-60 transition-opacity underline"
+                >
+                  <Ruler className="w-3 h-3" strokeWidth={1.35} />
+                  <span>Size Guide</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                {sizeOptions.map((s) => {
+                  const isSelected = selectedSize === s.size;
+                  const out = !s.inStock;
+                  return (
+                    <button
+                      key={s.size}
+                      disabled={out}
+                      onClick={() => {
+                        setSelectedSize(s.size);
+                        setQuantity(1);
+                      }}
+                      className={`relative py-3 text-xs uppercase tracking-[0.12em] border transition-colors overflow-hidden ${
+                        isSelected && !out
+                          ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A] font-medium'
+                          : out
+                          ? 'bg-[#F4F4F2] text-[#737373] border-[#E6E6E4] opacity-50 cursor-not-allowed'
+                          : 'bg-[#FFFFFF] text-[#0A0A0A] border-[#E6E6E4] hover:border-[#0A0A0A]'
+                      }`}
+                    >
+                      <span>{s.size}</span>
+                      {out && (
+                        <svg
+                          className="absolute inset-0 w-full h-full pointer-events-none"
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                        >
+                          <line x1="0" y1="100" x2="100" y2="0" stroke="#737373" strokeWidth="1.2" />
+                        </svg>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quantity + Tactile Add To Bag + Save */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-stretch gap-3">
+                <div className="flex items-center border border-[#E6E6E4] h-12">
+                  <button
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={quantity <= 1 || isVariantOutOfStock}
+                    className="px-3.5 h-full text-sm hover:bg-[#F4F4F2] disabled:opacity-30"
+                  >
+                    −
+                  </button>
+                  <span className="px-3 text-xs font-medium tabular-nums">{quantity}</span>
+                  <button
+                    onClick={() => setQuantity((q) => Math.min(availableStockForSelection, q + 1))}
+                    disabled={quantity >= availableStockForSelection || isVariantOutOfStock}
+                    className="px-3.5 h-full text-sm hover:bg-[#F4F4F2] disabled:opacity-30"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <motion.button
+                  whileTap={{ scale: 0.99 }}
+                  onClick={handleAddToCart}
+                  disabled={isVariantOutOfStock}
+                  className="flex-1 h-12 bg-[#0A0A0A] hover:bg-[#1A1A1A] disabled:bg-[#F4F4F2] disabled:text-[#737373] text-[#FFFFFF] text-[11px] uppercase tracking-[0.2em] font-medium transition-colors"
+                >
+                  {isVariantOutOfStock ? 'OUT OF STOCK' : 'ADD TO BAG'}
+                </motion.button>
+
+                <button
+                  onClick={() => toggleFavorite(product)}
+                  aria-label="Toggle wishlist"
+                  className="w-12 h-12 border border-[#E6E6E4] hover:border-[#0A0A0A] flex items-center justify-center transition-colors"
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isFav ? 'fill-[#0A0A0A] text-[#0A0A0A]' : 'text-[#0A0A0A]'}`}
+                    strokeWidth={1.35}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Smooth Editorial Accordion Drawers */}
+            <div className="border-t border-[#E6E6E4] divide-y divide-[#E6E6E4]">
+              {/* 1. Description */}
+              <div>
+                <button
+                  onClick={() => toggleAccordion('description')}
+                  className="w-full py-4 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+                >
+                  <span>Description &amp; Fit</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-300 ${
+                      openAccordion === 'description' ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={1.35}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {openAccordion === 'description' && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: LUXURY_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="pb-5 text-xs text-[#737373] font-light leading-relaxed space-y-2">
+                        <p>{product.description}</p>
+                        <p className="text-[11px] pt-1 text-[#1A1A1A]">
+                          {product.gender} • {product.season} • {categoryName}
+                        </p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 2. Multi-Branch Stock Availability */}
+              <div>
+                <button
+                  onClick={() => toggleAccordion('branches')}
+                  className="w-full py-4 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+                >
+                  <span>Boutique Availability ({branches.length})</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-300 ${
+                      openAccordion === 'branches' ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={1.35}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {openAccordion === 'branches' && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: LUXURY_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="pb-5 space-y-3 text-xs">
+                        <select
+                          value={selectedBranchObj?._id || ''}
+                          onChange={(e) => setSelectedBranchId(e.target.value)}
+                          className="w-full p-2.5 border border-[#E6E6E4] bg-[#F4F4F2] text-xs font-medium focus:border-[#0A0A0A] outline-none"
+                        >
+                          {branches.map((b) => {
+                            const qty = getVariantStock(product, selectedColor, selectedSize, b._id);
+                            return (
+                              <option key={b._id} value={b._id}>
+                                {b.name} — {qty > 0 ? `${qty} In Stock` : 'Unavailable'}
+                              </option>
+                            );
+                          })}
+                        </select>
+
+                        {selectedBranchObj && (
+                          <div className="p-3 bg-[#F4F4F2] text-[11px] space-y-1">
+                            <p className="font-medium text-[#0A0A0A]">
+                              {stockAtSelectedBranch > 0
+                                ? `${stockAtSelectedBranch} unit(s) available in ${selectedColor} / ${selectedSize}`
+                                : `Unavailable at ${selectedBranchObj.name}`}
+                            </p>
+                            <p className="text-[#737373]">{selectedBranchObj.address}</p>
+                            <p className="text-[#737373]">{selectedBranchObj.workingHours}</p>
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 3. Shipping & Returns */}
+              <div>
+                <button
+                  onClick={() => toggleAccordion('shipping')}
+                  className="w-full py-4 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+                >
+                  <span>Shipping &amp; Returns</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-300 ${
+                      openAccordion === 'shipping' ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={1.35}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {openAccordion === 'shipping' && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: LUXURY_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="pb-5 text-xs text-[#737373] font-light space-y-1.5 leading-relaxed">
+                        <p>Complimentary in-store pickup within 2 hours at any STYLESTORE salon.</p>
+                        <p>White-glove courier delivery within 24–48 hours and 30-day complimentary returns.</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 4. Client Reviews */}
+              <div>
+                <button
+                  onClick={() => toggleAccordion('reviews')}
+                  className="w-full py-4 flex items-center justify-between text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+                >
+                  <span>
+                    Client Reviews ({reviewsList.length}) • {product.rating.toFixed(1)}/5
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-300 ${
+                      openAccordion === 'reviews' ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={1.35}
+                  />
+                </button>
+                <AnimatePresence initial={false}>
+                  {openAccordion === 'reviews' && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.35, ease: LUXURY_EASE }}
+                      className="overflow-hidden"
+                    >
+                      <div className="pb-5 space-y-4 text-xs">
+                        <button
+                          onClick={() => setIsReviewModalOpen(true)}
+                          className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#0A0A0A] border border-[#0A0A0A] px-4 py-2 hover:bg-[#0A0A0A] hover:text-[#FFFFFF] transition-colors"
+                        >
+                          <MessageSquarePlus className="w-3.5 h-3.5" strokeWidth={1.35} />
+                          <span>Write Review</span>
+                        </button>
+
+                        {reviewsList.length === 0 ? (
+                          <p className="text-[#737373] font-light">No verified client notes yet.</p>
+                        ) : (
+                          <div className="space-y-3">
+                            {reviewsList.map((rev) => {
+                              const rawCust = (rev as unknown as { customerId?: { firstName?: string; lastName?: string } }).customerId;
+                              const authorName =
+                                rev.author ||
+                                (rawCust ? `${rawCust.firstName || ''} ${rawCust.lastName || ''}`.trim() : 'Client');
+                              const reviewDate = rev.date || (rev as unknown as { createdAt?: string }).createdAt || new Date().toISOString();
+
+                              return (
+                                <div key={rev._id} className="p-3.5 border border-[#E6E6E4] space-y-1.5">
+                                  <div className="flex items-center justify-between">
+                                    <span className="font-medium text-[#0A0A0A]">{authorName}</span>
+                                    <span className="text-[10px] text-[#737373]">{formatDate(reviewDate)}</span>
+                                  </div>
+                                  <div className="flex gap-0.5 text-[#0A0A0A]">
+                                    {Array.from({ length: rev.rating }).map((_, i) => (
+                                      <Star key={i} className="w-3 h-3 fill-[#0A0A0A]" />
+                                    ))}
+                                  </div>
+                                  <p className="text-[#737373] font-light leading-relaxed">{rev.comment}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Similar / Curated Pairings */}
+        {displayedSimilarProducts.length > 0 && (
+          <div className="mt-24 pt-16 border-t border-[#E6E6E4]">
+            <div className="flex items-end justify-between mb-10">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block mb-2">
+                  Curated Pairings
+                </span>
+                <h2 className="text-2xl font-light tracking-[-0.02em] text-[#0A0A0A] uppercase">
+                  Complementing Pieces
+                </h2>
               </div>
               <Link
                 to={`/catalog?category=${categoryIdStr}`}
-                className="text-xs font-semibold uppercase tracking-wider text-[#111111] hover:text-[#C5A46D] transition-colors flex items-center gap-1"
+                className="text-[11px] uppercase tracking-[0.18em] editorial-underline text-[#0A0A0A]"
               >
-                <span>View All</span>
-                <ArrowRight className="w-4 h-4" />
+                VIEW ALL
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {displayedSimilarProducts.map((p) => (
-                <ProductCard key={p._id} product={p} />
+            <StaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
+              {displayedSimilarProducts.map((sim) => (
+                <StaggerItem key={sim._id}>
+                  <ProductCard product={sim} />
+                </StaggerItem>
               ))}
-            </div>
+            </StaggerGrid>
           </div>
         )}
       </div>
 
       {/* Size Guide Modal */}
       {isSizeGuideOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111111]/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white max-w-lg w-full p-6 sm:p-8 relative border border-[#E5E5E5] shadow-2xl">
-            <button
-              onClick={() => setIsSizeGuideOpen(false)}
-              className="absolute top-4 right-4 p-2 text-[#767676] hover:text-[#111111]"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="font-serif text-xl font-bold text-[#111111] mb-2">Size & Fit Guide</h3>
-            <p className="text-xs text-[#767676] mb-4">Standard European & US dimensions for garments.</p>
-            <div className="overflow-x-auto text-xs">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E5E5] text-[#767676] uppercase tracking-wider font-semibold">
-                    <th className="py-2">Size</th>
-                    <th className="py-2">Chest (in)</th>
-                    <th className="py-2">Waist (in)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E5E5] text-[#333333]">
-                  <tr><td className="py-2 font-bold">XS</td><td>34 - 36</td><td>27 - 29</td></tr>
-                  <tr><td className="py-2 font-bold">S</td><td>36 - 38</td><td>29 - 31</td></tr>
-                  <tr><td className="py-2 font-bold">M</td><td>38 - 40</td><td>31 - 33</td></tr>
-                  <tr><td className="py-2 font-bold">L</td><td>40 - 42</td><td>33 - 35</td></tr>
-                  <tr><td className="py-2 font-bold">XL</td><td>42 - 44</td><td>35 - 38</td></tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="mt-6 text-center">
-              <button
-                onClick={() => setIsSizeGuideOpen(false)}
-                className="px-6 py-2.5 bg-[#111111] text-white text-xs font-semibold uppercase tracking-wider"
-              >
-                Close Guide
+        <div
+          onClick={() => setIsSizeGuideOpen(false)}
+          className="fixed inset-0 z-50 bg-[#0A0A0A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFFFF] max-w-lg w-full p-8 border border-[#E6E6E4]"
+          >
+            <div className="flex justify-between items-center pb-4 border-b border-[#E6E6E4] mb-5">
+              <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#0A0A0A]">
+                Atelier Sizing Architecture
+              </span>
+              <button onClick={() => setIsSizeGuideOpen(false)}>
+                <X className="w-5 h-5" strokeWidth={1.35} />
               </button>
             </div>
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#E6E6E4] text-[10px] uppercase tracking-[0.16em] text-[#737373]">
+                  <th className="py-2.5">Size</th>
+                  <th className="py-2.5">EU</th>
+                  <th className="py-2.5">Chest (cm)</th>
+                  <th className="py-2.5">Waist (cm)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E6E6E4] tabular-nums">
+                <tr><td className="py-2.5 font-medium">XS</td><td>44</td><td>86–90</td><td>70–74</td></tr>
+                <tr><td className="py-2.5 font-medium">S</td><td>46</td><td>90–94</td><td>74–78</td></tr>
+                <tr><td className="py-2.5 font-medium">M</td><td>48</td><td>94–98</td><td>78–82</td></tr>
+                <tr><td className="py-2.5 font-medium">L</td><td>50</td><td>98–102</td><td>82–86</td></tr>
+                <tr><td className="py-2.5 font-medium">XL</td><td>52</td><td>102–106</td><td>86–92</td></tr>
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
-      {/* Review Submission Modal */}
+      {/* Review Modal */}
       {isReviewModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#111111]/70 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white max-w-lg w-full p-6 sm:p-8 relative border border-[#E5E5E5] shadow-2xl">
-            <button
-              onClick={() => setIsReviewModalOpen(false)}
-              className="absolute top-4 right-4 p-2 text-[#767676] hover:text-[#111111]"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <h3 className="font-serif text-xl font-bold text-[#111111] mb-1">Write a Review</h3>
-            <p className="text-xs text-[#767676] mb-4">Reviewing: {product.name}</p>
-
+        <div
+          onClick={() => setIsReviewModalOpen(false)}
+          className="fixed inset-0 z-50 bg-[#0A0A0A]/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#FFFFFF] max-w-md w-full p-8 border border-[#E6E6E4]"
+          >
+            <div className="flex justify-between items-center pb-4 border-b border-[#E6E6E4] mb-5">
+              <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#0A0A0A]">
+                Publish Review
+              </span>
+              <button onClick={() => setIsReviewModalOpen(false)}>
+                <X className="w-5 h-5" strokeWidth={1.35} />
+              </button>
+            </div>
             <form onSubmit={handleReviewSubmit} className="space-y-4 text-xs">
               <div>
-                <label className="font-semibold text-[#111111] block mb-1">Rating</label>
+                <label className="text-[10px] uppercase tracking-[0.16em] text-[#737373] block mb-2">
+                  Rating
+                </label>
                 <div className="flex gap-2">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <button
-                      key={star}
                       type="button"
-                      onClick={() => setNewReview((prev: UserReviewSubmission) => ({ ...prev, rating: star }))}
-                      className="p-1 text-amber-400 hover:scale-110 transition-transform"
+                      key={star}
+                      onClick={() => setNewReview({ ...newReview, rating: star })}
+                      className={`p-2 border ${
+                        newReview.rating >= star ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#FFFFFF]' : 'border-[#E6E6E4]'
+                      }`}
                     >
-                      <Star
-                        className={`w-6 h-6 ${
-                          star <= newReview.rating ? 'fill-amber-400' : 'text-stone-300'
-                        }`}
-                      />
+                      {star}
                     </button>
                   ))}
                 </div>
               </div>
-
               <div>
-                <label className="font-semibold text-[#111111] block mb-1">Your Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newReview.author}
-                  onChange={(e) => setNewReview((prev: UserReviewSubmission) => ({ ...prev, author: e.target.value }))}
-                  className="w-full bg-[#F8F8F8] border border-[#E5E5E5] p-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-[#111111] block mb-1">Review Title</label>
-                <input
-                  type="text"
-                  required
-                  value={newReview.title}
-                  onChange={(e) => setNewReview((prev: UserReviewSubmission) => ({ ...prev, title: e.target.value }))}
-                  className="w-full bg-[#F8F8F8] border border-[#E5E5E5] p-2 text-xs"
-                />
-              </div>
-
-              <div>
-                <label className="font-semibold text-[#111111] block mb-1">Comments</label>
+                <label className="text-[10px] uppercase tracking-[0.16em] text-[#737373] block mb-2">
+                  Commentary *
+                </label>
                 <textarea
                   rows={4}
                   required
                   value={newReview.comment}
-                  onChange={(e) => setNewReview((prev: UserReviewSubmission) => ({ ...prev, comment: e.target.value }))}
-                  className="w-full bg-[#F8F8F8] border border-[#E5E5E5] p-2 text-xs"
+                  onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
+                  className="w-full p-3 border border-[#E6E6E4] bg-[#F4F4F2] focus:border-[#0A0A0A] outline-none"
+                  placeholder="Share fit, fabric handfeel, and tailoring impressions..."
                 />
               </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsReviewModalOpen(false)}
-                  className="px-4 py-2 border border-[#E5E5E5] text-xs font-semibold uppercase tracking-wider"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-[#111111] text-white text-xs font-semibold uppercase tracking-wider"
-                >
-                  Submit
-                </button>
-              </div>
+              <button
+                type="submit"
+                className="w-full py-3.5 bg-[#0A0A0A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium hover:bg-[#1A1A1A]"
+              >
+                Submit Review
+              </button>
             </form>
           </div>
         </div>

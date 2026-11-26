@@ -3,85 +3,110 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
 import { categoriesAPI } from '../../services/api';
 import { Category } from '../../types';
+import { ImageReveal } from '../common/MotionPrimitives';
+
+const CURATED_STRIP_SLUGS = ['shirts', 'jackets', 'jeans', 'dresses', 'shoes', 'accessories'];
 
 export const CategoryGrid: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     let isMounted = true;
-    categoriesAPI.getAll().then((data) => {
-      if (isMounted && data) {
-        setCategories(data);
-      }
-    }).catch(() => {});
+    categoriesAPI
+      .getAll()
+      .then((data) => {
+        if (isMounted && data) setCategories(data);
+      })
+      .catch(() => {});
     return () => {
       isMounted = false;
     };
   }, []);
 
-  // Required: Men, Women, Kids, Accessories, Shoes
-  const featuredCategorySlugs = ['men', 'women', 'kids', 'accessories', 'shoes'];
-  const categoriesToDisplay = featuredCategorySlugs
-    .map((slug) => categories.find((c) => c.slug === slug))
-    .filter((c): c is Category => Boolean(c));
+  const stripCategories = CURATED_STRIP_SLUGS.map((slug) =>
+    categories.find((c) => c.slug === slug)
+  ).filter((c): c is Category => Boolean(c));
 
   return (
-    <section className="py-20 bg-[#F8F8F8] border-b border-[#E5E5E5]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
-          <div>
-            <span className="text-[10px] font-bold tracking-widest uppercase text-[#C5A46D] block mb-1">
-              Curated Wardrobe
+    <section className="bg-[#FFFFFF]">
+      {/* Monumental Women & Men Lookbook Split (4:5 panels) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 border-b border-[#E6E6E4] md:divide-x divide-[#E6E6E4]">
+        {/* WOMEN Lookbook Panel */}
+        <Link
+          to="/catalog?gender=Women"
+          className="group relative aspect-[4/5] w-full overflow-hidden bg-[#F4F4F2] block"
+        >
+          <ImageReveal
+            src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=1400&q=85"
+            alt="Women's Architectural Collection"
+            className="w-full h-full"
+            imgClassName="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/55 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 flex items-end justify-between text-[#FFFFFF] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.2em] opacity-80 block mb-1">
+                Editorial 01
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-light tracking-[-0.02em] uppercase">
+                WOMEN
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em]">
+              <span>Explore</span>
+              <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" strokeWidth={1.35} />
             </span>
-            <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] tracking-tight">
-              Shop by Category
-            </h2>
           </div>
-          <Link
-            to="/catalog"
-            className="group mt-3 sm:mt-0 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#111111] hover:text-[#C5A46D] transition-colors"
-          >
-            <span>View All Categories</span>
-            <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-          </Link>
-        </div>
+        </Link>
 
-        {/* Visual Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {categoriesToDisplay.map((cat) => (
-            <Link
-              key={cat._id}
-              to={`/catalog?category=${cat.slug}`}
-              className="group relative aspect-[3/4] overflow-hidden bg-white border border-[#E5E5E5] hover:border-[#111111] transition-all shadow-xs"
-            >
-              <img
-                src={cat.image}
-                alt={cat.name}
-                className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
-                loading="lazy"
-              />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-[#111111]/80 via-[#111111]/20 to-transparent" />
-
-              <div className="absolute inset-x-0 bottom-0 p-5 flex items-end justify-between text-white">
-                <div>
-                  <span className="text-[9px] uppercase tracking-widest text-[#C5A46D] font-bold block mb-0.5">
-                    Collection
-                  </span>
-                  <h3 className="font-serif text-xl font-bold capitalize text-white group-hover:text-[#C5A46D] transition-colors">
-                    {cat.name}
-                  </h3>
-                </div>
-
-                <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-xs flex items-center justify-center text-white group-hover:bg-[#C5A46D] transition-colors shrink-0">
-                  <ArrowUpRight className="w-4 h-4" />
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        {/* MEN Lookbook Panel */}
+        <Link
+          to="/catalog?gender=Men"
+          className="group relative aspect-[4/5] w-full overflow-hidden bg-[#F4F4F2] block border-t md:border-t-0 border-[#E6E6E4]"
+        >
+          <ImageReveal
+            src="https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1400&q=85"
+            alt="Men's Architectural Collection"
+            className="w-full h-full"
+            delay={0.12}
+            imgClassName="object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A]/55 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 flex items-end justify-between text-[#FFFFFF] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.2em] opacity-80 block mb-1">
+                Editorial 02
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-light tracking-[-0.02em] uppercase">
+                MEN
+              </h2>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em]">
+              <span>Explore</span>
+              <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" strokeWidth={1.35} />
+            </span>
+          </div>
+        </Link>
       </div>
+
+      {/* Horizontal Minimalist Category Strip with 1px Hairlines */}
+      {stripCategories.length > 0 && (
+        <div className="border-b border-[#E6E6E4] bg-[#FFFFFF]">
+          <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 overflow-x-auto">
+            <div className="flex items-center justify-between min-w-max divide-x divide-[#E6E6E4]">
+              {stripCategories.map((cat) => (
+                <Link
+                  key={cat._id}
+                  to={`/catalog?category=${cat.slug}`}
+                  className="flex-1 px-6 sm:px-10 py-5 text-center text-[11px] uppercase tracking-[0.2em] text-[#737373] hover:text-[#0A0A0A] hover:bg-[#F4F4F2] transition-colors whitespace-nowrap"
+                >
+                  {cat.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

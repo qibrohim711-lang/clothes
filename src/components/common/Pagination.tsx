@@ -26,28 +26,23 @@ export const Pagination: React.FC<PaginationProps> = ({
     const maxVisible = 5;
 
     if (totalPages <= maxVisible) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else if (currentPage <= 3) {
+      pages.push(1, 2, 3, 4, '...', totalPages);
+    } else if (currentPage >= totalPages - 2) {
+      pages.push(1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
     } else {
-      if (currentPage <= 3) {
-        pages.push(1, 2, 3, 4, '...', totalPages);
-      } else if (currentPage >= totalPages - 2) {
-        pages.push(1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
-      } else {
-        pages.push(1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages);
-      }
+      pages.push(1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages);
     }
-
     return pages;
   };
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-8 border-t border-stone-200">
-      <div className="text-xs text-stone-500">
-        Showing <span className="font-semibold text-stone-900">{startItem}</span> -{' '}
-        <span className="font-semibold text-stone-900">{endItem}</span> of{' '}
-        <span className="font-semibold text-stone-900">{totalItems}</span> pieces
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-6">
+      <div className="text-[11px] uppercase tracking-[0.16em] text-[#737373] tabular-nums">
+        Showing <span className="text-[#0A0A0A] font-medium">{startItem}</span>–
+        <span className="text-[#0A0A0A] font-medium">{endItem}</span> of{' '}
+        <span className="text-[#0A0A0A] font-medium">{totalItems}</span> Pieces
       </div>
 
       <nav aria-label="Pagination" className="flex items-center gap-1.5">
@@ -55,16 +50,16 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
           aria-label="Previous page"
-          className="p-2 rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          className="w-9 h-9 border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] hover:border-[#0A0A0A] disabled:opacity-30 disabled:pointer-events-none transition-colors"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4" strokeWidth={1.35} />
         </button>
 
         {getPageNumbers().map((page, index) => {
           if (typeof page === 'string') {
             return (
-              <span key={`ellipsis-${index}`} className="px-2 py-1 text-stone-400 text-xs">
-                ...
+              <span key={`ellipsis-${index}`} className="px-2 py-1 text-[#737373] text-xs">
+                …
               </span>
             );
           }
@@ -75,10 +70,10 @@ export const Pagination: React.FC<PaginationProps> = ({
               key={page}
               onClick={() => onPageChange(page)}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-9 h-9 text-xs font-medium rounded-lg transition-colors ${
+              className={`w-9 h-9 text-xs font-medium border transition-colors tabular-nums ${
                 isActive
-                  ? 'bg-fashion-black text-white shadow-sm'
-                  : 'text-stone-700 hover:bg-stone-100 border border-transparent'
+                  ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A]'
+                  : 'bg-[#FFFFFF] text-[#0A0A0A] border-[#E6E6E4] hover:border-[#0A0A0A]'
               }`}
             >
               {page}
@@ -90,9 +85,9 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
           aria-label="Next page"
-          className="p-2 rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50 disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          className="w-9 h-9 border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] hover:border-[#0A0A0A] disabled:opacity-30 disabled:pointer-events-none transition-colors"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4" strokeWidth={1.35} />
         </button>
       </nav>
     </div>

@@ -8,6 +8,7 @@ interface EmptyStateProps {
   description: string;
   actionText?: string;
   actionHref?: string;
+  onAction?: () => void;
   onActionClick?: () => void;
 }
 
@@ -17,34 +18,36 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   description,
   actionText,
   actionHref,
+  onAction,
   onActionClick,
 }) => {
+  const handleAction = onAction || onActionClick;
+
   return (
-    <div className="flex flex-col items-center justify-center text-center py-16 px-4 max-w-md mx-auto">
-      <div className="w-16 h-16 rounded-2xl bg-stone-100 flex items-center justify-center text-stone-600 mb-5 shadow-inner">
-        <Icon className="w-8 h-8 text-stone-500 stroke-[1.5]" />
+    <div className="flex flex-col items-center justify-center text-center py-20 px-4 max-w-md mx-auto">
+      <div className="w-12 h-12 bg-[#F4F4F2] border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] mb-6">
+        <Icon className="w-5 h-5 stroke-[1.35]" />
       </div>
 
-      <h3 className="font-serif text-2xl font-medium text-stone-900 mb-2">{title}</h3>
-      <p className="text-stone-500 text-sm leading-relaxed mb-6">{description}</p>
+      <h3 className="text-xl font-light tracking-[-0.02em] text-[#0A0A0A] uppercase mb-2">{title}</h3>
+      <p className="text-[#737373] text-xs leading-relaxed font-light mb-8">{description}</p>
 
-      {actionText && (
-        actionHref ? (
+      {actionText &&
+        (actionHref ? (
           <Link
             to={actionHref}
-            className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-fashion-black hover:bg-stone-800 text-white text-xs font-semibold tracking-wider uppercase transition-colors shadow-md"
+            className="inline-flex items-center justify-center px-8 py-3.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium transition-colors"
           >
             {actionText}
           </Link>
         ) : (
           <button
-            onClick={onActionClick}
-            className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-fashion-black hover:bg-stone-800 text-white text-xs font-semibold tracking-wider uppercase transition-colors shadow-md"
+            onClick={handleAction}
+            className="inline-flex items-center justify-center px-8 py-3.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium transition-colors"
           >
             {actionText}
           </button>
-        )
-      )}
+        ))}
     </div>
   );
 };

@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { X, Heart, ShoppingBag, ChevronRight, User, Phone, Search, Package, LogOut } from 'lucide-react';
+import { X, ArrowUpRight, Search, ShoppingBag, Heart, User as UserIcon, LogOut, Shield } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
-import { categoriesAPI } from '../../services/api';
-import { Category } from '../../types';
+import { LUXURY_EASE } from '../common/MotionPrimitives';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -13,231 +13,150 @@ interface MobileMenuProps {
   onOpenSearch: () => void;
 }
 
+const EDITORIAL_LINKS = [
+  { label: 'WOMEN', to: '/catalog?gender=Women' },
+  { label: 'MEN', to: '/catalog?gender=Men' },
+  { label: 'ABOUT', to: '/about' },
+  { label: 'CONTACT', to: '/contact' },
+];
+
 export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose, onOpenSearch }) => {
   const { totalItemCount } = useCart();
   const { totalFavoritesCount } = useFavorites();
   const { user, isAuthenticated, logout } = useAuth();
-  const [categories, setCategories] = useState<Category[]>([]);
-
-  useEffect(() => {
-    let isMounted = true;
-    categoriesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
-        setCategories(data);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden lg:hidden animate-fade-in">
-      <div
-        className="absolute inset-0 bg-[#111111]/60 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
-
-      <div className="fixed inset-y-0 left-0 max-w-full flex pr-10">
-        <div className="w-screen max-w-sm bg-white shadow-2xl flex flex-col">
-          {/* Header */}
-          <div className="flex items-center justify-between p-5 border-b border-[#E5E5E5]">
-            <Link to="/" onClick={onClose} className="flex flex-col">
-              <span className="font-serif text-xl tracking-[0.2em] font-bold text-[#111111]">
-                STYLESTORE
-              </span>
-              <span className="text-[8px] tracking-widest text-[#767676] uppercase font-light">
-                HAUTE COUTURE & RETAIL
-              </span>
-            </Link>
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35, ease: LUXURY_EASE }}
+          className="fixed inset-0 z-50 bg-[#FFFFFF] flex flex-col justify-between lg:hidden overflow-y-auto"
+        >
+          {/* Top Bar */}
+          <div className="px-6 py-5 border-b border-[#E6E6E4] flex items-center justify-between">
+            <span className="text-base font-semibold tracking-[0.26em] uppercase text-[#0A0A0A]">
+              STYLESTORE
+            </span>
             <button
               onClick={onClose}
-              className="p-2 text-[#767676] hover:text-[#111111] transition-colors"
+              className="p-1 text-[#0A0A0A] hover:opacity-60 transition-opacity"
               aria-label="Close menu"
             >
-              <X className="w-5 h-5" />
+              <X className="w-6 h-6" strokeWidth={1.35} />
             </button>
           </div>
 
-          {/* Quick Shortcuts: Search, Wishlist, Bag */}
-          <div className="p-4 border-b border-[#E5E5E5] space-y-3 bg-[#F8F8F8]">
-            <button
-              onClick={() => {
-                onClose();
-                onOpenSearch();
-              }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white border border-[#E5E5E5] text-xs text-[#767676] text-left"
-            >
-              <span className="flex items-center gap-2">
-                <Search className="w-4 h-4 text-[#767676]" />
-                <span>Search by Product or Brand...</span>
-              </span>
-              <span className="text-[10px] bg-[#F8F8F8] px-1.5 py-0.5 border border-[#E5E5E5]">
-                ⌘K
-              </span>
-            </button>
+          {/* Staggered Editorial Navigation */}
+          <div className="px-6 py-10 flex-1 flex flex-col justify-center">
+            <nav className="space-y-6">
+              {EDITORIAL_LINKS.map((item, idx) => (
+                <motion.div
+                  key={item.label}
+                  initial={{ y: 24, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  transition={{ duration: 0.55, delay: 0.08 + idx * 0.06, ease: LUXURY_EASE }}
+                  className="border-b border-[#E6E6E4] pb-4"
+                >
+                  <Link
+                    to={item.to}
+                    onClick={onClose}
+                    className="flex items-center justify-between text-3xl font-light tracking-[-0.02em] text-[#0A0A0A] hover:pl-2 transition-all"
+                  >
+                    <span>{item.label}</span>
+                    <ArrowUpRight className="w-5 h-5 text-[#737373]" strokeWidth={1.35} />
+                  </Link>
+                </motion.div>
+              ))}
+            </nav>
 
-            <div className="grid grid-cols-2 gap-2">
+            {/* Quick Utilities */}
+            <div className="mt-10 grid grid-cols-3 border border-[#E6E6E4] divide-x divide-[#E6E6E4] text-[11px] uppercase tracking-[0.16em]">
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenSearch();
+                }}
+                className="py-3.5 flex flex-col items-center gap-1.5 text-[#0A0A0A] hover:bg-[#F4F4F2]"
+              >
+                <Search className="w-4 h-4" strokeWidth={1.35} />
+                <span>Search</span>
+              </button>
               <Link
                 to="/favorites"
                 onClick={onClose}
-                className="flex items-center justify-between p-2.5 bg-white border border-[#E5E5E5] text-xs text-[#333333]"
+                className="py-3.5 flex flex-col items-center gap-1.5 text-[#0A0A0A] hover:bg-[#F4F4F2]"
               >
-                <span className="flex items-center gap-1.5">
-                  <Heart className="w-4 h-4 text-red-600" />
-                  <span>Wishlist</span>
-                </span>
-                <span className="font-bold text-[#111111] bg-[#F8F8F8] px-2 py-0.5 text-[10px] border border-[#E5E5E5]">
-                  {totalFavoritesCount}
-                </span>
+                <Heart className="w-4 h-4" strokeWidth={1.35} />
+                <span>Saved ({totalFavoritesCount})</span>
               </Link>
-
               <Link
                 to="/cart"
                 onClick={onClose}
-                className="flex items-center justify-between p-2.5 bg-white border border-[#E5E5E5] text-xs text-[#333333]"
+                className="py-3.5 flex flex-col items-center gap-1.5 text-[#0A0A0A] hover:bg-[#F4F4F2]"
               >
-                <span className="flex items-center gap-1.5">
-                  <ShoppingBag className="w-4 h-4 text-[#C5A46D]" />
-                  <span>Bag</span>
-                </span>
-                <span className="font-bold text-[#111111] bg-[#F8F8F8] px-2 py-0.5 text-[10px] border border-[#E5E5E5]">
-                  {totalItemCount}
-                </span>
+                <ShoppingBag className="w-4 h-4" strokeWidth={1.35} />
+                <span>Bag ({totalItemCount})</span>
               </Link>
             </div>
           </div>
 
-          {/* Nav Links */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-1">
-            <Link
-              to="/"
-              onClick={onClose}
-              className="flex items-center justify-between px-3 py-2.5 text-sm font-semibold uppercase tracking-wider text-[#111111] hover:bg-[#F8F8F8]"
-            >
-              <span>Home</span>
-              <ChevronRight className="w-4 h-4 text-[#767676]" />
-            </Link>
-
-            <Link
-              to="/catalog"
-              onClick={onClose}
-              className="flex items-center justify-between px-3 py-2.5 text-sm font-semibold uppercase tracking-wider text-[#111111] hover:bg-[#F8F8F8]"
-            >
-              <span>Full Catalog</span>
-              <ChevronRight className="w-4 h-4 text-[#767676]" />
-            </Link>
-
-            {/* Category Submenu */}
-            <div className="pt-3 pb-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#767676] px-3">
-                Categories
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1 px-1">
-              {categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  to={`/catalog?category=${cat.slug}`}
-                  onClick={onClose}
-                  className="px-2.5 py-2 text-xs font-medium text-[#333333] hover:text-[#C5A46D] hover:bg-[#F8F8F8] transition-colors capitalize"
-                >
-                  {cat.name}
-                </Link>
-              ))}
-            </div>
-
-            <div className="pt-4 border-t border-[#E5E5E5] mt-4">
-              <Link
-                to="/about"
-                onClick={onClose}
-                className="flex items-center justify-between px-3 py-2.5 text-sm text-[#333333] hover:bg-[#F8F8F8]"
-              >
-                <span>About Us</span>
-                <ChevronRight className="w-4 h-4 text-[#767676]" />
-              </Link>
-              <Link
-                to="/contact"
-                onClick={onClose}
-                className="flex items-center justify-between px-3 py-2.5 text-sm text-[#333333] hover:bg-[#F8F8F8]"
-              >
-                <span>Contact & Boutiques</span>
-                <ChevronRight className="w-4 h-4 text-[#767676]" />
-              </Link>
-
-              {isAuthenticated && user ? (
-                <>
-                  <div className="pt-2 pb-1 border-t border-[#F0F0F0] mt-2">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A46D] px-3">
-                      Client Portal ({user.firstName})
-                    </span>
-                  </div>
-                  <Link
-                    to="/profile"
-                    onClick={onClose}
-                    className="flex items-center justify-between px-3 py-2.5 text-sm text-[#111111] font-semibold hover:bg-[#F8F8F8]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <User className="w-4 h-4 text-[#C5A46D]" />
-                      <span>My Profile</span>
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-[#767676]" />
-                  </Link>
-                  <Link
-                    to="/orders"
-                    onClick={onClose}
-                    className="flex items-center justify-between px-3 py-2.5 text-sm text-[#111111] font-semibold hover:bg-[#F8F8F8]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Package className="w-4 h-4 text-[#C5A46D]" />
-                      <span>My Orders</span>
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-[#767676]" />
-                  </Link>
+          {/* Account Footer */}
+          <div className="px-6 py-6 border-t border-[#E6E6E4] bg-[#F4F4F2] space-y-3 text-xs">
+            {isAuthenticated && user ? (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-[#0A0A0A]">
+                    {user.firstName} {user.lastName}
+                  </span>
                   <button
                     onClick={() => {
                       logout();
                       onClose();
                     }}
-                    className="w-full flex items-center justify-between px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 text-left font-medium"
+                    className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.16em] text-[#991B1B]"
                   >
-                    <span className="flex items-center gap-2">
-                      <LogOut className="w-4 h-4" />
-                      <span>Sign Out</span>
-                    </span>
+                    <LogOut className="w-3.5 h-3.5" strokeWidth={1.35} />
+                    <span>Sign Out</span>
                   </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={onClose}
-                  className="flex items-center justify-between px-3 py-2.5 text-sm text-[#333333] hover:bg-[#F8F8F8]"
-                >
-                  <span className="flex items-center gap-2">
-                    <User className="w-4 h-4 text-[#767676]" />
-                    <span>Client Account (Sign In)</span>
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-[#767676]" />
-                </Link>
-              )}
-            </div>
+                </div>
+                <div className="flex flex-wrap gap-4 pt-1 text-[11px] uppercase tracking-[0.14em] text-[#737373]">
+                  <Link to="/profile" onClick={onClose} className="hover:text-[#0A0A0A]">
+                    Profile
+                  </Link>
+                  <Link to="/orders" onClick={onClose} className="hover:text-[#0A0A0A]">
+                    Orders
+                  </Link>
+                  {user.role !== 'customer' && (
+                    <Link
+                      to={user.role === 'warehouse_manager' ? '/admin/inventory' : '/admin'}
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1 text-[#0A0A0A] font-semibold"
+                    >
+                      <Shield className="w-3 h-3" strokeWidth={1.35} />
+                      <span>Admin</span>
+                    </Link>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <Link
+                to="/login"
+                onClick={onClose}
+                className="flex items-center justify-between text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+              >
+                <span className="flex items-center gap-2">
+                  <UserIcon className="w-4 h-4" strokeWidth={1.35} />
+                  <span>Client Account / Sign In</span>
+                </span>
+                <ArrowUpRight className="w-4 h-4" strokeWidth={1.35} />
+              </Link>
+            )}
           </div>
-
-          {/* Footer Info */}
-          <div className="p-4 border-t border-[#E5E5E5] bg-[#F8F8F8] text-xs text-[#767676] space-y-1.5">
-            <div className="flex items-center gap-2 text-[#333333]">
-              <Phone className="w-3.5 h-3.5" />
-              <span>Concierge: +1 (212) 555-0192</span>
-            </div>
-            <p className="text-[11px] text-[#767676]">
-              Mon - Sat: 10:00 - 20:00 EST
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

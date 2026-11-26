@@ -6,6 +6,7 @@ import { ProductCard } from '../components/common/ProductCard';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { EmptyState } from '../components/common/EmptyState';
 import { QuickViewModal } from '../components/common/QuickViewModal';
+import { StaggerGrid, StaggerItem, TextReveal } from '../components/common/MotionPrimitives';
 import { Product } from '../types';
 import { getAvailableColors, getAvailableSizesForColor } from '../utils/formatters';
 
@@ -30,7 +31,7 @@ export const FavoritesPage: React.FC = () => {
         discountPrice: p.discountPrice,
         originalPrice: p.discountPrice ? p.price : undefined,
         color: defaultColor?.color || 'Standard',
-        colorHex: defaultColor?.colorHex || '#111111',
+        colorHex: defaultColor?.colorHex || '#0A0A0A',
         size: defaultSize,
         quantity: 1,
         maxStock: sizes.find((s) => s.size === defaultSize)?.stock || 5,
@@ -40,37 +41,36 @@ export const FavoritesPage: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#F8F8F8] py-6 sm:py-10 min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="bg-[#FFFFFF] py-8 sm:py-12 min-h-screen">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
         <Breadcrumbs items={[{ label: 'Saved Wishlist' }]} />
 
-        <div className="mt-4 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="mt-6 mb-10 pb-6 border-b border-[#E6E6E4] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="text-[10px] font-bold tracking-widest uppercase text-[#C5A46D] block mb-1">
+            <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block mb-2">
               Personal Archive
             </span>
-            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] tracking-tight">
-              Saved Wishlist ({totalFavoritesCount})
-            </h1>
-            <p className="text-xs text-[#767676] mt-1 font-light">
-              Your curated wishlist of seasonal coats, tailored blazers, and cashmere pieces.
-            </p>
+            <TextReveal immediate>
+              <h1 className="text-3xl sm:text-4xl font-light tracking-[-0.02em] text-[#0A0A0A] uppercase">
+                Saved Wishlist ({totalFavoritesCount})
+              </h1>
+            </TextReveal>
           </div>
 
           {totalFavoritesCount > 0 && (
             <div className="flex items-center gap-3">
               <button
                 onClick={handleAddAllToCart}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#111111] text-white text-xs font-semibold tracking-wider uppercase hover:bg-[#222222] transition-colors shadow-xs"
+                className="inline-flex items-center gap-2 px-5 py-3 bg-[#0A0A0A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium hover:bg-[#1A1A1A] transition-colors"
               >
-                <ShoppingBag className="w-3.5 h-3.5" />
+                <ShoppingBag className="w-3.5 h-3.5" strokeWidth={1.35} />
                 <span>Move All to Bag</span>
               </button>
               <button
                 onClick={clearFavorites}
-                className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E5E5E5] text-[#767676] hover:text-red-600 text-xs font-medium hover:border-red-200 transition-colors bg-white"
+                className="inline-flex items-center gap-1.5 px-4 py-3 border border-[#E6E6E4] text-[#737373] hover:text-[#991B1B] hover:border-[#991B1B] text-[11px] uppercase tracking-[0.18em] transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.35} />
                 <span>Clear</span>
               </button>
             </div>
@@ -78,33 +78,33 @@ export const FavoritesPage: React.FC = () => {
         </div>
 
         {totalFavoritesCount === 0 ? (
-          <div className="bg-white p-12 border border-[#E5E5E5] shadow-xs">
+          <div className="border border-[#E6E6E4]">
             <EmptyState
               icon={Heart}
-              title="Your wishlist is empty"
-              description="Save pieces while browsing our runway collections to curate your personalized seasonal wardrobe."
-              actionText="Explore Atelier Catalog"
-              actionHref="/catalog"
+              title="Wishlist Empty"
+              description="Save pieces while browsing our seasonal editions to curate your personal archive."
+              actionText="Explore Collection"
+              actionHref="/catalog?gender=Women"
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <StaggerGrid className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
             {favoriteProducts.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-                onQuickView={(p) => setQuickViewProduct(p)}
-              />
+              <StaggerItem key={product._id}>
+                <ProductCard
+                  product={product}
+                  onQuickView={(p) => setQuickViewProduct(p)}
+                />
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGrid>
         )}
-      </div>
 
-      {/* Quick View Modal */}
-      <QuickViewModal
-        product={quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-      />
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      </div>
     </div>
   );
 };

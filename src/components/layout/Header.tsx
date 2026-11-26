@@ -1,20 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Heart, ShoppingBag, Menu, User as UserIcon, ChevronDown, LogOut, CheckCircle, Package, Shield } from 'lucide-react';
+import { Search, Heart, ShoppingBag, Menu, User as UserIcon, LogOut, Package, Shield } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { SearchModal } from '../common/SearchModal';
 import { MobileMenu } from './MobileMenu';
-import { categoriesAPI } from '../../services/api';
-import { Category } from '../../types';
+import { EditorialLink, LUXURY_EASE } from '../common/MotionPrimitives';
 
 export const Header: React.FC = () => {
   const { totalItemCount, toggleCartDrawer } = useCart();
   const { totalFavoritesCount } = useFavorites();
   const location = useLocation();
-
   const { user, isAuthenticated, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -22,24 +21,8 @@ export const Header: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const [categories, setCategories] = useState<Category[]>([]);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
   const userDropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-    categoriesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
-        setCategories(data);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   const handleLogout = () => {
     logout();
@@ -47,7 +30,7 @@ export const Header: React.FC = () => {
     showToast({
       type: 'info',
       title: 'Signed Out',
-      message: 'You have been securely logged out.',
+      message: 'Session ended safely.',
     });
     navigate('/');
   };
@@ -64,283 +47,205 @@ export const Header: React.FC = () => {
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      setIsScrolled(window.scrollY > 24);
     };
-
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsCategoryDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Keyboard shortcut ⌘K / Ctrl+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         setIsSearchOpen((prev) => !prev);
       }
+      if (e.key === 'Escape') {
+        setIsSearchOpen(false);
+        setIsUserDropdownOpen(false);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const searchParams = new URLSearchParams(location.search);
+  const activeGender = searchParams.get('gender');
+  const isWomenActive = location.pathname === '/catalog' && activeGender === 'Women';
+  const isMenActive = location.pathname === '/catalog' && activeGender === 'Men';
+
   return (
     <>
-      <header className="sticky top-0 z-40 w-full transition-all duration-300">
-        {/* Top Minimal Announcement Bar */}
-        <div className="bg-[#111111] text-white text-[11px] py-2 px-4 border-b border-black">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
-            <span className="hidden sm:inline font-light tracking-widest text-[#C5A46D] uppercase text-[10px]">
-              Complimentary Worldwide Shipping Over $200
-            </span>
-            <div className="mx-auto sm:mx-0 text-center font-normal tracking-wide">
-              <span>Use Code <strong className="font-semibold text-[#C5A46D]">STYLE10</strong> for 10% Off Your Order</span>
-            </div>
-            <Link to="/contact" className="hidden sm:inline text-stone-300 hover:text-white transition-colors text-[10px] tracking-wider uppercase">
-              Store Salons
-            </Link>
-          </div>
-        </div>
-
-        {/* Main Navbar */}
-        <div
-          className={`transition-all duration-200 ${
-            isScrolled
-              ? 'bg-white/95 backdrop-blur-md shadow-sm border-b border-[#E5E5E5] py-3.5'
-              : 'bg-white border-b border-[#E5E5E5] py-4 sm:py-5'
-          }`}
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            {/* Left: Mobile Hamburger & Logo */}
-            <div className="flex items-center gap-3">
+      <header
+        className={`sticky top-0 z-40 w-full transition-all duration-500 ${
+          isScrolled
+            ? 'bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E5E5E5] py-4'
+            : 'bg-[#FFFFFF]/75 backdrop-blur-sm border-b border-transparent py-5'
+        }`}
+      >
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-3 items-center">
+            {/* Left: Desktop Editorial Nav (WOMEN, MEN, ABOUT, CONTACT) / Mobile Hamburger */}
+            <div className="flex items-center">
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className="p-1 -ml-1 text-[#111111] hover:text-[#C5A46D] lg:hidden transition-colors"
-                aria-label="Open mobile menu"
+                className="lg:hidden p-1 -ml-1 text-[#0A0A0A] hover:opacity-60 transition-opacity"
+                aria-label="Open menu"
               >
-                <Menu className="w-6 h-6" />
+                <Menu className="w-5 h-5" strokeWidth={1.35} />
               </button>
 
-              <Link to="/" className="flex flex-col group">
-                <span className="font-serif text-2xl sm:text-3xl tracking-[0.25em] font-bold text-[#111111] group-hover:text-[#C5A46D] transition-colors">
-                  STYLESTORE
-                </span>
-                <span className="text-[8px] tracking-[0.35em] text-[#767676] uppercase font-light -mt-0.5">
-                  HAUTE COUTURE & RETAIL
-                </span>
+              <nav className="hidden lg:flex items-center gap-8 text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]">
+                <EditorialLink to="/catalog?gender=Women" active={isWomenActive}>
+                  WOMEN
+                </EditorialLink>
+                <EditorialLink to="/catalog?gender=Men" active={isMenActive}>
+                  MEN
+                </EditorialLink>
+                <EditorialLink to="/about" active={location.pathname === '/about'}>
+                  ABOUT
+                </EditorialLink>
+                <EditorialLink to="/contact" active={location.pathname === '/contact'}>
+                  CONTACT
+                </EditorialLink>
+              </nav>
+            </div>
+
+            {/* Center: Architectural Wordmark */}
+            <div className="flex justify-center">
+              <Link
+                to="/"
+                className="text-lg md:text-xl font-semibold tracking-[0.26em] uppercase text-[#0A0A0A] hover:opacity-75 transition-opacity whitespace-nowrap"
+              >
+                STYLESTORE
               </Link>
             </div>
 
-            {/* Center Nav: Home, Catalog, Categories (dropdown), About Us, Contact */}
-            <nav className="hidden lg:flex items-center gap-8 text-xs font-semibold uppercase tracking-wider text-[#111111]">
-              <Link
-                to="/"
-                className={`transition-colors py-1 hover:text-[#C5A46D] ${
-                  location.pathname === '/' ? 'text-[#C5A46D] border-b-2 border-[#C5A46D]' : ''
-                }`}
-              >
-                Home
-              </Link>
-
-              <Link
-                to="/catalog"
-                className={`transition-colors py-1 hover:text-[#C5A46D] ${
-                  location.pathname === '/catalog' && !location.search ? 'text-[#C5A46D] border-b-2 border-[#C5A46D]' : ''
-                }`}
-              >
-                Catalog
-              </Link>
-
-              {/* Categories Dropdown */}
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
-                  className={`flex items-center gap-1 py-1 hover:text-[#C5A46D] transition-colors ${
-                    isCategoryDropdownOpen ? 'text-[#C5A46D]' : ''
-                  }`}
-                >
-                  <span>Categories</span>
-                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isCategoryDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isCategoryDropdownOpen && (
-                  <div className="absolute top-full left-0 mt-3 w-64 bg-white border border-[#E5E5E5] shadow-xl py-3 grid grid-cols-2 gap-1 z-50 animate-fade-in">
-                    {categories.map((cat) => (
-                      <Link
-                        key={cat._id}
-                        to={`/catalog?category=${cat.slug}`}
-                        onClick={() => setIsCategoryDropdownOpen(false)}
-                        className="px-4 py-2 text-xs font-medium text-[#333333] hover:text-[#111111] hover:bg-[#F8F8F8] transition-colors capitalize"
-                      >
-                        {cat.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <Link
-                to="/about"
-                className={`transition-colors py-1 hover:text-[#C5A46D] ${
-                  location.pathname === '/about' ? 'text-[#C5A46D] border-b-2 border-[#C5A46D]' : ''
-                }`}
-              >
-                About Us
-              </Link>
-
-              <Link
-                to="/contact"
-                className={`transition-colors py-1 hover:text-[#C5A46D] ${
-                  location.pathname === '/contact' ? 'text-[#C5A46D] border-b-2 border-[#C5A46D]' : ''
-                }`}
-              >
-                Contact
-              </Link>
-            </nav>
-
-            {/* Right Actions: Search, Favorites, Cart, Login */}
-            <div className="flex items-center gap-2 sm:gap-4">
-              {/* Search trigger */}
+            {/* Right: Minimalist Thin-Stroke Actions */}
+            <div className="flex items-center justify-end gap-4 sm:gap-5 text-[#0A0A0A]">
               <button
                 onClick={() => setIsSearchOpen(true)}
-                className="flex items-center gap-2 p-2 text-[#111111] hover:text-[#C5A46D] transition-colors"
+                className="p-1 hover:opacity-60 transition-opacity"
                 aria-label="Search"
+                title="Search (Ctrl+K)"
               >
-                <Search className="w-4 h-4" />
-                <span className="hidden md:inline text-xs font-normal text-[#767676]">Search</span>
+                <Search className="w-[18px] h-[18px]" strokeWidth={1.35} />
               </button>
 
-              {/* Favorites (Live badge count) */}
               <Link
                 to="/favorites"
-                className="relative p-2 text-[#111111] hover:text-red-600 transition-colors"
+                className="relative p-1 hover:opacity-60 transition-opacity flex items-center gap-1"
                 aria-label="Favorites"
               >
-                <Heart className="w-4 h-4" />
+                <Heart className="w-[18px] h-[18px]" strokeWidth={1.35} />
                 {totalFavoritesCount > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 bg-[#C5A46D] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                    {totalFavoritesCount}
+                  <span className="text-[10px] font-medium tracking-wider text-[#0A0A0A] tabular-nums">
+                    ({totalFavoritesCount})
                   </span>
                 )}
               </Link>
 
-              {/* Shopping Cart (Automatic live badge count) */}
               <button
                 onClick={toggleCartDrawer}
-                className="relative p-2 text-[#111111] hover:text-[#C5A46D] transition-colors"
-                aria-label="Shopping bag"
+                className="relative p-1 hover:opacity-60 transition-opacity flex items-center gap-1"
+                aria-label="Shopping Bag"
               >
-                <ShoppingBag className="w-4 h-4" />
+                <ShoppingBag className="w-[18px] h-[18px]" strokeWidth={1.35} />
                 {totalItemCount > 0 && (
-                  <span className="absolute top-1 right-1 w-4 h-4 bg-[#111111] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
-                    {totalItemCount}
+                  <span className="text-[10px] font-medium tracking-wider text-[#0A0A0A] tabular-nums">
+                    ({totalItemCount})
                   </span>
                 )}
               </button>
 
-              {/* Client Account / User Dropdown */}
+              {/* Profile / Account Dropdown */}
               {isAuthenticated && user ? (
                 <div className="relative" ref={userDropdownRef}>
                   <button
                     onClick={() => setIsUserDropdownOpen((prev) => !prev)}
-                    className="flex items-center gap-1.5 p-1.5 hover:text-[#C5A46D] transition-colors rounded"
-                    aria-label="User Account"
+                    className="p-1 hover:opacity-60 transition-opacity flex items-center gap-1.5"
+                    aria-label="Account"
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#111111] text-[#C5A46D] font-bold text-[10px] flex items-center justify-center uppercase border border-[#C5A46D]">
-                      {user.firstName.charAt(0)}
-                    </div>
-                    <span className="hidden lg:inline text-xs font-semibold text-[#111111] max-w-[90px] truncate">
+                    <UserIcon className="w-[18px] h-[18px]" strokeWidth={1.35} />
+                    <span className="hidden xl:inline text-[11px] uppercase tracking-[0.14em] font-medium max-w-[80px] truncate">
                       {user.firstName}
                     </span>
-                    <ChevronDown className="w-3 h-3 text-[#767676]" />
                   </button>
 
-                  {isUserDropdownOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-[#E5E5E5] shadow-2xl py-2 z-50 text-xs animate-fade-in">
-                      <div className="px-4 py-3 border-b border-[#F0F0F0]">
-                        <p className="font-bold text-[#111111] truncate">{user.firstName} {user.lastName}</p>
-                        <p className="text-[11px] text-[#767676] truncate">{user.email}</p>
-                        <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 bg-[#F8F8F8] border border-[#E5E5E5] text-[9px] uppercase tracking-wider font-semibold text-[#C5A46D]">
-                          <CheckCircle className="w-2.5 h-2.5" />
-                          <span>{user.role.replace('_', ' ')}</span>
+                  <AnimatePresence>
+                    {isUserDropdownOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 6 }}
+                        transition={{ duration: 0.25, ease: LUXURY_EASE }}
+                        className="absolute right-0 top-full mt-3 w-56 bg-[#FFFFFF] border border-[#E6E6E4] py-2 z-50 text-xs rounded-none"
+                      >
+                        <div className="px-4 py-3 border-b border-[#E6E6E4]">
+                          <p className="font-medium text-[#0A0A0A] truncate">
+                            {user.firstName} {user.lastName}
+                          </p>
+                          <p className="text-[11px] text-[#737373] truncate">{user.email}</p>
                         </div>
-                      </div>
 
-                      <div className="py-1">
-                        {user.role !== 'customer' && (
+                        <div className="py-1">
+                          {user.role !== 'customer' && (
+                            <Link
+                              to={user.role === 'warehouse_manager' ? '/admin/inventory' : '/admin'}
+                              onClick={() => setIsUserDropdownOpen(false)}
+                              className="flex items-center gap-2.5 px-4 py-2.5 bg-[#0A0A0A] text-[#FFFFFF] hover:bg-[#1A1A1A] text-[11px] uppercase tracking-[0.14em] transition-colors"
+                            >
+                              <Shield className="w-3.5 h-3.5" strokeWidth={1.35} />
+                              <span>Admin Console</span>
+                            </Link>
+                          )}
                           <Link
-                            to={user.role === 'warehouse_manager' ? '/admin/inventory' : '/admin'}
+                            to="/profile"
                             onClick={() => setIsUserDropdownOpen(false)}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#111111] text-[#C5A46D] hover:bg-black font-semibold transition-colors"
+                            className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-[#F4F4F2] text-[#1A1A1A] transition-colors"
                           >
-                            <Shield className="w-3.5 h-3.5" />
-                            <span>Admin Console</span>
+                            <UserIcon className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.35} />
+                            <span>Client Profile</span>
                           </Link>
-                        )}
-                        <Link
-                          to="/profile"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
-                        >
-                          <UserIcon className="w-3.5 h-3.5 text-[#C5A46D]" />
-                          <span>My Atelier Profile</span>
-                        </Link>
-                        <Link
-                          to="/orders"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
-                        >
-                          <Package className="w-3.5 h-3.5 text-[#C5A46D]" />
-                          <span>My Orders & Tracking</span>
-                        </Link>
-                        <Link
-                          to="/favorites"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
-                        >
-                          <Heart className="w-3.5 h-3.5 text-red-500" />
-                          <span>Curated Wishlist ({totalFavoritesCount})</span>
-                        </Link>
-                        <Link
-                          to="/catalog"
-                          onClick={() => setIsUserDropdownOpen(false)}
-                          className="block px-4 py-2 hover:bg-[#F8F8F8] text-[#767676] hover:text-[#111111] transition-colors text-[11px]"
-                        >
-                          Browse Collections
-                        </Link>
-                      </div>
+                          <Link
+                            to="/orders"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-[#F4F4F2] text-[#1A1A1A] transition-colors"
+                          >
+                            <Package className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.35} />
+                            <span>Orders & Tracking</span>
+                          </Link>
+                          <Link
+                            to="/favorites"
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-[#F4F4F2] text-[#1A1A1A] transition-colors"
+                          >
+                            <Heart className="w-3.5 h-3.5 text-[#737373]" strokeWidth={1.35} />
+                            <span>Wishlist ({totalFavoritesCount})</span>
+                          </Link>
+                        </div>
 
-                      <div className="pt-1 border-t border-[#F0F0F0]">
-                        <button
-                          type="button"
-                          onClick={handleLogout}
-                          className="w-full text-left px-4 py-2 hover:bg-red-50 text-red-600 flex items-center gap-2 transition-colors font-medium"
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          <span>Sign Out</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                        <div className="pt-1 border-t border-[#E6E6E4]">
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="w-full text-left px-4 py-2.5 hover:bg-[#F4F4F2] text-[#991B1B] flex items-center gap-2.5 transition-colors text-[11px] uppercase tracking-[0.14em] font-medium"
+                          >
+                            <LogOut className="w-3.5 h-3.5" strokeWidth={1.35} />
+                            <span>Sign Out</span>
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               ) : (
                 <Link
                   to="/login"
-                  className="p-2 text-[#111111] hover:text-[#C5A46D] transition-colors"
-                  aria-label="Client Account"
-                  title="Sign In"
+                  className="p-1 hover:opacity-60 transition-opacity"
+                  aria-label="Sign In"
+                  title="Account"
                 >
-                  <UserIcon className="w-4 h-4" />
+                  <UserIcon className="w-[18px] h-[18px]" strokeWidth={1.35} />
                 </Link>
               )}
             </div>
@@ -348,10 +253,7 @@ export const Header: React.FC = () => {
         </div>
       </header>
 
-      {/* Search Modal */}
       <SearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-
-      {/* Mobile Drawer */}
       <MobileMenu
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}

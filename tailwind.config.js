@@ -8,58 +8,45 @@ export default {
     extend: {
       colors: {
         primary: {
-          DEFAULT: '#111111',
-          hover: '#222222',
+          DEFAULT: '#0A0A0A',
+          hover: '#1A1A1A',
         },
         secondary: '#FFFFFF',
-        canvas: '#F8F8F8',
+        canvas: '#FFFFFF',
+        surface: '#F4F4F2',
+        ink: '#0A0A0A',
+        body: '#1A1A1A',
+        muted: '#737373',
+        border: '#E6E6E4',
+        crimson: '#991B1B',
         accent: {
-          DEFAULT: '#C5A46D',
-          hover: '#B5945D',
-          light: '#F8F4EE',
-          dark: '#9E7E49',
+          DEFAULT: '#0A0A0A',
+          hover: '#1A1A1A',
+          light: '#F4F4F2',
+          dark: '#0A0A0A',
         },
-        body: '#333333',
-        muted: '#767676',
-        border: '#E5E5E5',
-        // Fashion aliases
         fashion: {
-          black: '#111111',
-          charcoal: '#222222',
-          stone: '#767676',
-          cream: '#F8F8F8',
-          sand: '#F5EFE6',
-          accent: '#C5A46D',
-          gold: '#C5A46D'
-        }
+          black: '#0A0A0A',
+          charcoal: '#1A1A1A',
+          stone: '#737373',
+          cream: '#F4F4F2',
+          sand: '#F4F4F2',
+          accent: '#991B1B',
+          gold: '#0A0A0A',
+        },
       },
       fontFamily: {
-        sans: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        serif: ['Playfair Display', 'Georgia', 'serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
       },
       aspectRatio: {
         '3/4': '3 / 4',
+        '4/5': '4 / 5',
       },
-      animation: {
-        'fade-in': 'fadeIn 0.25s ease-in-out',
-        'slide-up': 'slideUp 0.35s ease-out',
-        'slide-down': 'slideDown 0.25s ease-out',
-      },
-      keyframes: {
-        fadeIn: {
-          '0%': { opacity: '0' },
-          '100%': { opacity: '1' },
-        },
-        slideUp: {
-          '0%': { transform: 'translateY(12px)', opacity: '0' },
-          '100%': { transform: 'translateY(0)', opacity: '1' },
-        },
-        slideDown: {
-          '0%': { transform: 'translateY(-12px)', opacity: '0' },
-          '100%': { transform: 'translateY(0)', opacity: '1' },
-        },
+      transitionTimingFunction: {
+        luxury: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },
   plugins: [],
-}
+};

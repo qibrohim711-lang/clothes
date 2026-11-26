@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, X, ArrowRight, TrendingUp, Loader2 } from 'lucide-react';
+import { Search, X, ArrowRight, Loader2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { productsAPI } from '../../services/api';
 import { Product } from '../../types';
 import { formatCurrency, getCategoryName } from '../../utils/formatters';
+import { LUXURY_EASE } from '../common/MotionPrimitives';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -19,7 +21,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => 
 
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
+      setTimeout(() => inputRef.current?.focus(), 120);
     } else {
       setQuery('');
       setResults([]);
@@ -50,7 +52,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => 
         .finally(() => {
           if (isMounted) setSearching(false);
         });
-    }, 200);
+    }, 180);
 
     return () => {
       isMounted = false;
@@ -70,133 +72,141 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => 
     onClose();
   };
 
-  if (!isOpen) return null;
-
-  const popularSearches = ['Overcoat', 'Cashmere', 'Blazer', 'Tote Bag', 'Chelsea Boots', 'Silk Dress'];
+  const curatedTerms = ['Overcoat', 'Cashmere', 'Blazer', 'Tote', 'Boots', 'Silk'];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-[#111111]/70 backdrop-blur-xs p-4 sm:p-6 md:p-20 flex justify-center items-start animate-fade-in">
-      <div
-        className="w-full max-w-2xl bg-white shadow-2xl border border-[#E5E5E5] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Search Bar Input */}
-        <form onSubmit={handleSearchAll} className="relative flex items-center p-4 border-b border-[#E5E5E5]">
-          <Search className="w-5 h-5 text-[#767676] mr-3 shrink-0" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by Product Name or Brand (e.g. Overcoat, STYLESTORE Atelier)..."
-            className="w-full bg-transparent text-sm sm:text-base text-[#111111] placeholder:text-[#767676] focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              className="p-1 text-[#767676] hover:text-[#111111] mr-2"
-              aria-label="Clear query"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-[#767676] hover:text-[#111111] text-xs font-medium border border-[#E5E5E5] rounded-sm"
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3, ease: LUXURY_EASE }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 bg-[#0A0A0A]/45 backdrop-blur-xs flex flex-col items-stretch"
+        >
+          <motion.div
+            initial={{ y: '-100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '-100%' }}
+            transition={{ duration: 0.45, ease: LUXURY_EASE }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-[#FFFFFF] border-b border-[#E6E6E4]"
           >
-            ESC
-          </button>
-        </form>
-
-        {/* Results Area */}
-        <div className="p-5 max-h-[65vh] overflow-y-auto">
-          {!query.trim() ? (
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#767676] mb-3">
-                <TrendingUp className="w-3.5 h-3.5 text-[#C5A46D]" />
-                <span>Trending Searches</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {popularSearches.map((term) => (
+            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-6 sm:py-8">
+              <form
+                onSubmit={handleSearchAll}
+                className="flex items-center border-b border-[#0A0A0A] pb-3.5 gap-4"
+              >
+                <Search className="w-4 h-4 text-[#0A0A0A] shrink-0" strokeWidth={1.35} />
+                <input
+                  ref={inputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="SEARCH PIECES, SILHOUETTES OR COLLECTIONS..."
+                  className="w-full bg-transparent text-xs sm:text-sm tracking-[0.14em] uppercase text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none"
+                />
+                {query && (
                   <button
-                    key={term}
-                    onClick={() => setQuery(term)}
-                    className="px-3 py-1.5 bg-[#F8F8F8] hover:bg-[#111111] hover:text-white text-xs text-[#333333] border border-[#E5E5E5] transition-colors"
+                    type="button"
+                    onClick={() => setQuery('')}
+                    className="text-[10px] uppercase tracking-[0.16em] text-[#737373] hover:text-[#0A0A0A]"
                   >
-                    {term}
+                    Clear
                   </button>
-                ))}
-              </div>
-            </div>
-          ) : searching ? (
-            <div className="py-10 flex items-center justify-center">
-              <Loader2 className="w-5 h-5 animate-spin text-[#C5A46D]" />
-            </div>
-          ) : results.length > 0 ? (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs text-[#767676]">
-                <span>Instant Matches ({results.length})</span>
+                )}
                 <button
-                  onClick={handleSearchAll}
-                  className="font-semibold text-[#111111] hover:text-[#C5A46D] flex items-center gap-1 transition-colors"
+                  type="button"
+                  onClick={onClose}
+                  className="p-1 text-[#0A0A0A] hover:opacity-60 transition-opacity"
+                  aria-label="Close search"
                 >
-                  <span>View All Results</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <X className="w-5 h-5" strokeWidth={1.35} />
                 </button>
-              </div>
+              </form>
 
-              <div className="divide-y divide-[#F0F0F0]">
-                {results.map((product) => (
-                  <div
-                    key={product._id}
-                    onClick={() => handleSelectProduct(product.slug)}
-                    className="flex items-center gap-4 py-3 hover:bg-[#F8F8F8] px-2 cursor-pointer transition-colors group"
-                  >
-                    <img
-                      src={product.images[0]}
-                      alt={product.name}
-                      className="w-12 h-16 object-cover bg-[#F8F8F8] shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-[10px] uppercase tracking-wider text-[#767676] block">
-                        {product.brand} • {getCategoryName(product.categoryId)}
-                      </span>
-                      <h4 className="font-serif text-sm font-medium text-[#111111] group-hover:text-[#C5A46D] truncate transition-colors">
-                        {product.name}
-                      </h4>
+              <div className="pt-6 max-h-[60vh] overflow-y-auto">
+                {!query.trim() ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] mr-2">
+                      Popular Queries
+                    </span>
+                    {curatedTerms.map((term) => (
+                      <button
+                        key={term}
+                        onClick={() => setQuery(term)}
+                        className="px-3.5 py-1.5 border border-[#E6E6E4] hover:border-[#0A0A0A] text-[11px] uppercase tracking-[0.14em] text-[#1A1A1A] transition-colors"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                ) : searching ? (
+                  <div className="py-10 flex justify-center">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#0A0A0A]" />
+                  </div>
+                ) : results.length > 0 ? (
+                  <div className="space-y-5">
+                    <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-[#737373]">
+                      <span>Results ({results.length})</span>
+                      <button
+                        onClick={handleSearchAll}
+                        className="text-[#0A0A0A] font-medium inline-flex items-center gap-1.5 editorial-underline"
+                      >
+                        <span>View All Results</span>
+                        <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.35} />
+                      </button>
                     </div>
-                    <div className="text-right shrink-0">
-                      {product.discountPrice ? (
-                        <div className="flex flex-col items-end">
-                          <span className="text-xs font-semibold text-[#C5A46D]">
-                            {formatCurrency(product.discountPrice)}
-                          </span>
-                          <span className="text-[10px] line-through text-[#767676]">
-                            {formatCurrency(product.price)}
-                          </span>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {results.map((product) => (
+                        <div
+                          key={product._id}
+                          onClick={() => handleSelectProduct(product.slug)}
+                          className="flex items-center gap-4 p-2 border border-transparent hover:border-[#E6E6E4] cursor-pointer transition-colors group"
+                        >
+                          <img
+                            src={product.images[0]}
+                            alt={product.name}
+                            className="w-16 aspect-[3/4] object-cover bg-[#F4F4F2] shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <span className="text-[10px] uppercase tracking-[0.16em] text-[#737373] block">
+                              {getCategoryName(product.categoryId)}
+                            </span>
+                            <h4 className="text-xs font-medium text-[#1A1A1A] truncate mt-0.5">
+                              {product.name}
+                            </h4>
+                            <div className="mt-1 text-xs">
+                              {product.discountPrice ? (
+                                <span className="flex items-center gap-2">
+                                  <span className="text-[#991B1B] font-medium">
+                                    {formatCurrency(product.discountPrice)}
+                                  </span>
+                                  <span className="line-through text-[#737373]">
+                                    {formatCurrency(product.price)}
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-[#0A0A0A]">{formatCurrency(product.price)}</span>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <span className="text-xs font-semibold text-[#111111]">
-                          {formatCurrency(product.price)}
-                        </span>
-                      )}
+                      ))}
                     </div>
                   </div>
-                ))}
+                ) : (
+                  <p className="py-8 text-xs text-[#737373] tracking-wide">
+                    No matching silhouettes found for "{query}".
+                  </p>
+                )}
               </div>
             </div>
-          ) : (
-            <div className="py-10 text-center">
-              <p className="text-sm text-[#333333] font-medium">No pieces found for "{query}"</p>
-              <p className="text-xs text-[#767676] mt-1">
-                Try searching for another garment, material, or browse our catalog.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

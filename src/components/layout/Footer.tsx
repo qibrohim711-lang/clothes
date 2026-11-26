@@ -1,196 +1,155 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Mail, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { branchesAPI, settingsAPI } from '../../services/api';
 import { Branch, StoreSettings } from '../../types';
+import { useToast } from '../../context/ToastContext';
+import { EditorialLink } from '../common/MotionPrimitives';
 
 export const Footer: React.FC = () => {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [storeInfo, setStoreInfo] = useState<StoreSettings | null>(null);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const { showToast } = useToast();
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
-      if (isMounted && data) {
-        setBranches(data);
-      }
+      if (isMounted && data) setBranches(data);
     }).catch(() => {});
     settingsAPI.get().then((res) => {
-      if (isMounted && res.settings) {
-        setStoreInfo(res.settings);
-      }
+      if (isMounted && res.settings) setStoreInfo(res.settings);
     }).catch(() => {});
     return () => {
       isMounted = false;
     };
   }, []);
+
+  const handleNewsletter = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    showToast({
+      type: 'success',
+      title: 'Private Dispatch Confirmed',
+      message: `${newsletterEmail.trim()} registered for seasonal collection releases.`,
+    });
+    setNewsletterEmail('');
+  };
+
   return (
-    <footer className="bg-[#111111] text-[#FFFFFF] border-t border-black">
-      {/* Main Content Grid */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
-          {/* Brand Manifesto & Social */}
-          <div className="space-y-4">
-            <Link to="/" className="inline-block">
-              <span className="font-serif text-2xl tracking-[0.25em] font-bold text-white">
-                STYLESTORE
+    <footer className="bg-[#FFFFFF] text-[#1A1A1A] border-t border-[#E6E6E4]">
+      <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12">
+        {/* Top Architectural 1px Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 border-b border-[#E6E6E4]">
+          {/* Col 1: Newsletter */}
+          <div className="lg:col-span-4 py-12 lg:pr-10 lg:border-r border-b lg:border-b-0 border-[#E6E6E4] flex flex-col justify-between space-y-6">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block mb-3">
+                Private Clienteling
               </span>
-              <span className="text-[8px] tracking-[0.35em] text-[#C5A46D] uppercase font-light block">
-                HAUTE COUTURE & RETAIL
-              </span>
-            </Link>
+              <p className="text-sm font-light leading-relaxed text-[#1A1A1A] max-w-xs">
+                Receive priority access to seasonal lookbooks, private archive editions, and boutique events.
+              </p>
+            </div>
 
-            <p className="text-xs text-stone-400 leading-relaxed font-light">
-              Minimalist architectural tailoring crafted with noble European wools, Mongolian cashmere, and Tuscan leather.
-            </p>
-
-            {/* Social Media Links */}
-            <div className="pt-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A46D] block mb-2">
-                Follow The Atelier
-              </span>
-              <div className="flex items-center gap-3 text-stone-400">
-                <a
-                  href="https://instagram.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-2 border border-stone-800 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
-                  aria-label="Instagram"
+            <form onSubmit={handleNewsletter} className="pt-2">
+              <div className="flex items-center border-b border-[#0A0A0A] pb-2">
+                <input
+                  type="email"
+                  required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
+                  placeholder="ENTER EMAIL ADDRESS"
+                  className="w-full bg-transparent text-[11px] uppercase tracking-[0.16em] text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="p-1 text-[#0A0A0A] hover:translate-x-1 transition-transform"
+                  aria-label="Subscribe"
                 >
-                  <svg className="w-4 h-4 fill-currentColor" viewBox="0 0 24 24">
-                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-                  </svg>
-                </a>
-                <a
-                  href="https://twitter.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-2 border border-stone-800 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
-                  aria-label="Twitter / X"
-                >
-                  <svg className="w-4 h-4 fill-currentColor" viewBox="0 0 24 24">
-                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                  </svg>
-                </a>
-                <a
-                  href="https://facebook.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-2 border border-stone-800 hover:border-[#C5A46D] hover:text-[#C5A46D] transition-colors"
-                  aria-label="Facebook"
-                >
-                  <svg className="w-4 h-4 fill-currentColor" viewBox="0 0 24 24">
-                    <path d="M9 8H6v4h3v12h5V12h3.642L18 8h-4V6.333C14 5.374 14.5 5 15.667 5H18V0h-3.808C10.596 0 9 1.583 9 4.615V8z"/>
-                  </svg>
-                </a>
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.35} />
+                </button>
               </div>
-            </div>
+            </form>
           </div>
 
-          {/* Contact Info */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C5A46D]">
-              Client Care & Contact
-            </h4>
-            <ul className="space-y-2.5 text-xs text-stone-400">
-              <li className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
-                <span>{storeInfo?.phone || '+998 71 200 11 22'}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
-                <span>{storeInfo?.email || 'concierge@stylestore.uz'}</span>
-              </li>
-              <li className="pt-1 text-[11px] text-stone-500">
-                Customer Concierge operates Monday through Saturday, 10:00 - 20:00 EST.
-              </li>
-            </ul>
-
-            <div className="pt-2">
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-1.5 text-xs text-white hover:text-[#C5A46D] font-medium transition-colors"
-              >
-                <span>Book In-Store Fitting</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Store Branch Addresses & Working Hours */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C5A46D]">
+          {/* Col 2: Flagship Salons */}
+          <div className="lg:col-span-4 py-12 lg:px-10 lg:border-r border-b lg:border-b-0 border-[#E6E6E4] space-y-5">
+            <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block">
               Flagship Boutiques
-            </h4>
-            <div className="space-y-3 text-xs text-stone-400">
+            </span>
+            <div className="space-y-4">
               {branches.map((b) => (
-                <div key={b._id} className="border-l-2 border-stone-800 pl-2.5 space-y-0.5">
-                  <div className="text-white font-medium flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#C5A46D]" />
-                    <span>{b.name}</span>
-                  </div>
-                  <p className="text-[11px] text-stone-400">{b.address}</p>
-                  <p className="text-[10px] text-stone-500">{b.workingHours}</p>
+                <div key={b._id} className="text-xs space-y-0.5">
+                  <p className="font-medium text-[#0A0A0A]">{b.name}</p>
+                  <p className="text-[#737373] font-light">{b.address}</p>
+                  <p className="text-[11px] text-[#737373]">{b.workingHours}</p>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Quick Navigation & Legal */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-widest text-[#C5A46D]">
-              Navigation & Policies
-            </h4>
-            <ul className="space-y-2 text-xs text-stone-400">
-              <li>
-                <Link to="/catalog" className="hover:text-white transition-colors">
-                  Complete Catalog
-                </Link>
-              </li>
-              <li>
-                <Link to="/about" className="hover:text-white transition-colors">
-                  About Our House & Sourcing
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
-                  Store Locator & Concierge
-                </Link>
-              </li>
-              <li>
-                <Link to="/cart" className="hover:text-white transition-colors">
-                  Shopping Bag
-                </Link>
-              </li>
-              <li>
-                <Link to="/favorites" className="hover:text-white transition-colors">
-                  Wishlist Archive
-                </Link>
-              </li>
-              <li>
-                <a href="#terms" className="hover:text-white transition-colors">
-                  Terms of Use & Privacy Policy
-                </a>
-              </li>
-            </ul>
+          {/* Col 3: Navigation & Client Care */}
+          <div className="lg:col-span-4 py-12 lg:pl-10 grid grid-cols-2 gap-8">
+            <div className="space-y-4">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block">
+                Directory
+              </span>
+              <ul className="space-y-2.5 text-[11px] uppercase tracking-[0.16em]">
+                <li>
+                  <EditorialLink to="/catalog?gender=Women">Women</EditorialLink>
+                </li>
+                <li>
+                  <EditorialLink to="/catalog?gender=Men">Men</EditorialLink>
+                </li>
+                <li>
+                  <EditorialLink to="/about">About</EditorialLink>
+                </li>
+                <li>
+                  <EditorialLink to="/contact">Contact</EditorialLink>
+                </li>
+                <li>
+                  <EditorialLink to="/profile">Client Portal</EditorialLink>
+                </li>
+              </ul>
+            </div>
+
+            <div className="space-y-4">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373] block">
+                Concierge
+              </span>
+              <div className="space-y-2 text-xs font-light text-[#1A1A1A]">
+                <p>{storeInfo?.phone || '+998 71 200 11 22'}</p>
+                <p className="break-all">{storeInfo?.email || 'concierge@stylestore.uz'}</p>
+                <div className="pt-3 space-y-2 text-[11px] uppercase tracking-[0.14em] text-[#737373]">
+                  <Link to="/orders" className="block hover:text-[#0A0A0A]">
+                    Order Tracking
+                  </Link>
+                  <Link to="/favorites" className="block hover:text-[#0A0A0A]">
+                    Wishlist Archive
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Bottom Bar: Copyright */}
-        <div className="mt-14 pt-8 border-t border-stone-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
-          <div>
-            © {new Date().getFullYear()} STYLESTORE Atelier Ltd. All rights reserved.
+        {/* Bottom Copyright + Oversized Subtle Display Wordmark */}
+        <div className="pt-8 pb-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[10px] uppercase tracking-[0.18em] text-[#737373]">
+          <span>© {new Date().getFullYear()} STYLESTORE ATELIER</span>
+          <div className="flex items-center gap-6">
+            <a href="#terms" className="hover:text-[#0A0A0A] transition-colors">
+              Terms
+            </a>
+            <a href="#privacy" className="hover:text-[#0A0A0A] transition-colors">
+              Privacy
+            </a>
           </div>
-          <div className="flex items-center gap-4 text-[11px]">
-            <a href="#terms" className="hover:text-stone-300 transition-colors">
-              Terms of Use
-            </a>
-            <span>•</span>
-            <a href="#privacy" className="hover:text-stone-300 transition-colors">
-              Privacy Notice
-            </a>
-            <span>•</span>
-            <span className="text-[#C5A46D]">Luxury Retail Platform</span>
+        </div>
+
+        <div className="overflow-hidden pt-4 pb-6 select-none">
+          <div className="text-[13vw] sm:text-[11vw] xl:text-[148px] leading-[0.82] font-light tracking-[0.12em] uppercase text-[#0A0A0A]/90 text-center">
+            STYLESTORE
           </div>
         </div>
       </div>
