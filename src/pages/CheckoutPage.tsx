@@ -20,7 +20,6 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { branchesAPI, ordersAPI, settingsAPI } from '../services/api';
 import { Branch, Order } from '../types';
-import { mockBranches } from '../data/mockData';
 import { formatCurrency } from '../utils/formatters';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
 
@@ -30,7 +29,7 @@ export const CheckoutPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [deliveryConfig, setDeliveryConfig] = useState({ fee: 15, freeThreshold: 200 });
   const [deliveryMethod, setDeliveryMethod] = useState<'courier' | 'pickup'>('courier');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'cod'>('cod');

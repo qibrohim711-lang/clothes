@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, X, ArrowRight, TrendingUp } from 'lucide-react';
-import { mockProducts } from '../../data/mockData';
+import { Search, X, ArrowRight, TrendingUp, Loader2 } from 'lucide-react';
 import { productsAPI } from '../../services/api';
 import { Product } from '../../types';
 import { formatCurrency, getCategoryName } from '../../utils/formatters';
@@ -14,6 +13,7 @@ interface SearchModalProps {
 export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
@@ -32,29 +32,29 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => 
       return;
     }
 
-    const q = query.toLowerCase().trim();
+    const q = query.trim();
     let isMounted = true;
+    setSearching(true);
 
-    productsAPI.getAll({ search: q, limit: 6 }).then((res) => {
-      if (isMounted) {
-        if (res.products && res.products.length > 0) {
-          setResults(res.products.slice(0, 6));
-        } else {
-          // Client-side fallback
-          const filtered = mockProducts.filter((product) => {
-            const matchName = product.name.toLowerCase().includes(q);
-            const matchBrand = product.brand.toLowerCase().includes(q);
-            const matchDesc = product.description.toLowerCase().includes(q);
-            const matchCategory = getCategoryName(product.categoryId).toLowerCase().includes(q);
-            return matchName || matchBrand || matchDesc || matchCategory;
-          });
-          setResults(filtered.slice(0, 6));
-        }
-      }
-    });
+    const timer = setTimeout(() => {
+      productsAPI
+        .getAll({ search: q, limit: 6 })
+        .then((res) => {
+          if (isMounted) {
+            setResults((res.products || []).slice(0, 6));
+          }
+        })
+        .catch(() => {
+          if (isMounted) setResults([]);
+        })
+        .finally(() => {
+          if (isMounted) setSearching(false);
+        });
+    }, 200);
 
     return () => {
       isMounted = false;
+      clearTimeout(timer);
     };
   }, [query]);
 
@@ -104,82 +104,95 @@ export const SearchModal: React.FC<SearchModalProps> = ({ isOpen, onClose }) => 
           <button
             type="button"
             onClick={onClose}
-            className="text-[10px] font-semibold text-[#767676] hover:text-[#111111] px-2 py-1 bg-[#F8F8F8] border border-[#E5E5E5]"
+            className="p-1.5 text-[#767676] hover:text-[#111111] text-xs font-medium border border-[#E5E5E5] rounded-sm"
           >
             ESC
           </button>
         </form>
 
-        {/* Content */}
-        <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-6">
-          {query ? (
-            results.length > 0 ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#767676] uppercase tracking-wider">
-                  <span>Results ({results.length})</span>
-                  <button
-                    onClick={handleSearchAll}
-                    className="text-[#C5A46D] hover:underline flex items-center gap-1"
-                  >
-                    <span>View all matching products</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {results.map((product) => (
-                    <div
-                      key={product._id}
-                      onClick={() => handleSelectProduct(product.slug)}
-                      className="group flex gap-3 p-2 border border-[#E5E5E5] hover:border-[#111111] bg-white cursor-pointer transition-all"
-                    >
-                      <div className="w-16 h-20 bg-[#F8F8F8] overflow-hidden shrink-0 border border-[#E5E5E5]">
-                        <img
-                          src={product.images[0]}
-                          alt={product.name}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                        />
-                      </div>
-                      <div className="flex flex-col justify-center flex-1 min-w-0">
-                        <span className="text-[9px] uppercase font-bold tracking-widest text-[#C5A46D]">
-                          {product.brand}
-                        </span>
-                        <h4 className="font-serif text-xs font-medium text-[#111111] group-hover:text-[#C5A46D] transition-colors line-clamp-1">
-                          {product.name}
-                        </h4>
-                        <div className="mt-1 text-xs font-bold text-[#111111]">
-                          {formatCurrency(product.discountPrice || product.price)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div className="py-8 text-center text-[#767676]">
-                <p className="text-sm">No items found matching "{query}"</p>
-                <p className="text-xs text-[#767676] mt-1">
-                  Try searching for keywords like "cashmere", "wool", "shirt", or "boots".
-                </p>
-              </div>
-            )
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#767676] uppercase tracking-wider">
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>Popular Searches</span>
+        {/* Results Area */}
+        <div className="p-5 max-h-[65vh] overflow-y-auto">
+          {!query.trim() ? (
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#767676] mb-3">
+                <TrendingUp className="w-3.5 h-3.5 text-[#C5A46D]" />
+                <span>Trending Searches</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {popularSearches.map((term) => (
                   <button
                     key={term}
                     onClick={() => setQuery(term)}
-                    className="px-3 py-1.5 bg-[#F8F8F8] hover:bg-[#E5E5E5] text-xs font-medium text-[#333333] transition-colors"
+                    className="px-3 py-1.5 bg-[#F8F8F8] hover:bg-[#111111] hover:text-white text-xs text-[#333333] border border-[#E5E5E5] transition-colors"
                   >
                     {term}
                   </button>
                 ))}
               </div>
+            </div>
+          ) : searching ? (
+            <div className="py-10 flex items-center justify-center">
+              <Loader2 className="w-5 h-5 animate-spin text-[#C5A46D]" />
+            </div>
+          ) : results.length > 0 ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs text-[#767676]">
+                <span>Instant Matches ({results.length})</span>
+                <button
+                  onClick={handleSearchAll}
+                  className="font-semibold text-[#111111] hover:text-[#C5A46D] flex items-center gap-1 transition-colors"
+                >
+                  <span>View All Results</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="divide-y divide-[#F0F0F0]">
+                {results.map((product) => (
+                  <div
+                    key={product._id}
+                    onClick={() => handleSelectProduct(product.slug)}
+                    className="flex items-center gap-4 py-3 hover:bg-[#F8F8F8] px-2 cursor-pointer transition-colors group"
+                  >
+                    <img
+                      src={product.images[0]}
+                      alt={product.name}
+                      className="w-12 h-16 object-cover bg-[#F8F8F8] shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[10px] uppercase tracking-wider text-[#767676] block">
+                        {product.brand} • {getCategoryName(product.categoryId)}
+                      </span>
+                      <h4 className="font-serif text-sm font-medium text-[#111111] group-hover:text-[#C5A46D] truncate transition-colors">
+                        {product.name}
+                      </h4>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {product.discountPrice ? (
+                        <div className="flex flex-col items-end">
+                          <span className="text-xs font-semibold text-[#C5A46D]">
+                            {formatCurrency(product.discountPrice)}
+                          </span>
+                          <span className="text-[10px] line-through text-[#767676]">
+                            {formatCurrency(product.price)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs font-semibold text-[#111111]">
+                          {formatCurrency(product.price)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="py-10 text-center">
+              <p className="text-sm text-[#333333] font-medium">No pieces found for "{query}"</p>
+              <p className="text-xs text-[#767676] mt-1">
+                Try searching for another garment, material, or browse our catalog.
+              </p>
             </div>
           )}
         </div>

@@ -1,20 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin } from 'lucide-react';
-import { mockBranches } from '../../data/mockData';
 import { branchesAPI } from '../../services/api';
 import { Branch } from '../../types';
 
 export const AboutStoreSection: React.FC = () => {
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [branches, setBranches] = useState<Branch[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
+      if (isMounted && data) {
         setBranches(data);
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -38,10 +37,10 @@ export const AboutStoreSection: React.FC = () => {
                 Omni-Channel Retail
               </span>
               <h4 className="font-serif text-sm font-bold text-[#111111]">
-                3 Flagship Salons
+                {branches.length || 3} Flagship Salons
               </h4>
               <p className="text-xs text-[#767676] mt-1 font-light">
-                Same-day boutique collection & private tailoring in New York and Beverly Hills.
+                Same-day boutique collection & private tailoring across our salons.
               </p>
             </div>
           </div>

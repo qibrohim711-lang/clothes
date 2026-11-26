@@ -8,7 +8,6 @@ import {
   LayoutGrid,
   RotateCcw,
 } from 'lucide-react';
-import { mockProducts, mockCategories } from '../data/mockData';
 import { productsAPI, categoriesAPI } from '../services/api';
 import { Product, Category, SortOption, GenderType, SeasonType } from '../types';
 import { ProductCard } from '../components/common/ProductCard';
@@ -17,7 +16,7 @@ import { Pagination } from '../components/common/Pagination';
 import { EmptyState } from '../components/common/EmptyState';
 import { SkeletonLoader } from '../components/common/SkeletonLoader';
 import { QuickViewModal } from '../components/common/QuickViewModal';
-import { getProductTotalStock } from '../utils/formatters';
+import { getProductTotalStock, getCategoryIdString } from '../utils/formatters';
 
 export const CatalogPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -49,28 +48,29 @@ export const CatalogPage: React.FC = () => {
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [gridColumns, setGridColumns] = useState<3 | 4>(4);
   const [currentPage, setCurrentPage] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
   // Live API States
-  const [allProducts, setAllProducts] = useState<Product[]>(mockProducts);
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   const ITEMS_PER_PAGE = 8;
 
   // Load from API on mount
   useEffect(() => {
     let isMounted = true;
-    productsAPI.getAll({ limit: 100 }).then((res) => {
-      if (isMounted && res.products && res.products.length > 0) {
-        setAllProducts(res.products);
-      }
-    });
-    categoriesAPI.getAll().then((cats) => {
-      if (isMounted && cats && cats.length > 0) {
-        setCategories(cats);
-      }
-    });
+    setIsLoading(true);
+    Promise.all([productsAPI.getAll({ limit: 150 }), categoriesAPI.getAll()])
+      .then(([res, cats]) => {
+        if (!isMounted) return;
+        setAllProducts(res.products || []);
+        setCategories(cats || []);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
     return () => {
       isMounted = false;
     };
@@ -129,14 +129,15 @@ export const CatalogPage: React.FC = () => {
 
       // Category
       if (selectedCategory) {
+        const prodCatId = getCategoryIdString(product.categoryId);
         const cat = categories.find((c) => c.slug === selectedCategory || c._id === selectedCategory);
-        if (cat && product.categoryId !== cat._id && product.categoryId !== cat.slug) {
+        if (cat && prodCatId !== cat._id && prodCatId !== cat.slug) {
           // If category is Men/Women/Kids, also match gender
           if (cat.slug === 'men' && product.gender !== 'Men' && product.gender !== 'Unisex') return false;
           if (cat.slug === 'women' && product.gender !== 'Women' && product.gender !== 'Unisex') return false;
           if (cat.slug === 'kids' && product.gender !== 'Kids') return false;
           if (cat.slug !== 'men' && cat.slug !== 'women' && cat.slug !== 'kids') {
-            if (product.categoryId !== cat._id) return false;
+            if (prodCatId !== cat._id) return false;
           }
         }
       }
@@ -201,6 +202,8 @@ export const CatalogPage: React.FC = () => {
     selectedColors,
     inStockOnly,
     onSaleOnly,
+    allProducts,
+    categories,
   ]);
 
   // Sorting

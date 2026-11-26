@@ -2,20 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Feather, ArrowRight } from 'lucide-react';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
-import { mockBranches } from '../data/mockData';
 import { branchesAPI } from '../services/api';
 import { Branch } from '../types';
 
 export const AboutPage: React.FC = () => {
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [branches, setBranches] = useState<Branch[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
+      if (isMounted && data) {
         setBranches(data);
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   getBranches,
   getBranchManagers,
@@ -9,19 +10,27 @@ import {
 } from '../controllers/branchController';
 import { protect } from '../middleware/authMiddleware';
 import { authorizeRoles } from '../middleware/roleMiddleware';
+import { validateObjectId } from '../middleware/validateObjectId';
+import { validateRequest } from '../middleware/validateMiddleware';
+
+const branchCreateSchema = z.object({
+  name: z.string().min(2, 'Branch name is required'),
+  address: z.string().min(3, 'Branch address is required'),
+  phone: z.string().min(7, 'Valid branch phone is required'),
+  workingHours: z.string().optional(),
+  managerId: z.string().nullable().optional(),
+  isActive: z.boolean().optional(),
+});
 
 const router = Router();
 
-// Admin helper route (must come before /:id)
 router.get('/staff/managers', protect, authorizeRoles('super_admin'), getBranchManagers);
 
-// Public routes
 router.get('/', getBranches);
-router.get('/:id', getBranchById);
+router.get('/:id', validateObjectId('id'), getBranchById);
 
-// Super Admin routes (TZ 3.6 & 4)
-router.post('/', protect, authorizeRoles('super_admin'), createBranch);
-router.put('/:id', protect, authorizeRoles('super_admin'), updateBranch);
-router.delete('/:id', protect, authorizeRoles('super_admin'), deleteBranch);
+router.post('/', protect, authorizeRoles('super_admin'), validateRequest(branchCreateSchema), createBranch);
+router.put('/:id', protect, authorizeRoles('super_admin'), validateObjectId('id'), updateBranch);
+router.delete('/:id', protect, authorizeRoles('super_admin'), validateObjectId('id'), deleteBranch);
 
 export default router;

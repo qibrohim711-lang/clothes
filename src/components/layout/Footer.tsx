@@ -1,20 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Phone, Mail, ArrowRight } from 'lucide-react';
-import { mockBranches } from '../../data/mockData';
-import { branchesAPI } from '../../services/api';
-import { Branch } from '../../types';
+import { branchesAPI, settingsAPI } from '../../services/api';
+import { Branch, StoreSettings } from '../../types';
 
 export const Footer: React.FC = () => {
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [storeInfo, setStoreInfo] = useState<StoreSettings | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
+      if (isMounted && data) {
         setBranches(data);
       }
-    });
+    }).catch(() => {});
+    settingsAPI.get().then((res) => {
+      if (isMounted && res.settings) {
+        setStoreInfo(res.settings);
+      }
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -90,11 +95,11 @@ export const Footer: React.FC = () => {
             <ul className="space-y-2.5 text-xs text-stone-400">
               <li className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
-                <span>+1 (212) 555-0192</span>
+                <span>{storeInfo?.phone || '+998 71 200 11 22'}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
-                <span>concierge@stylestore.com</span>
+                <span>{storeInfo?.email || 'concierge@stylestore.uz'}</span>
               </li>
               <li className="pt-1 text-[11px] text-stone-500">
                 Customer Concierge operates Monday through Saturday, 10:00 - 20:00 EST.
@@ -185,7 +190,7 @@ export const Footer: React.FC = () => {
               Privacy Notice
             </a>
             <span>•</span>
-            <span className="text-[#C5A46D]">Week 1 Deliverable</span>
+            <span className="text-[#C5A46D]">Luxury Retail Platform</span>
           </div>
         </div>
       </div>

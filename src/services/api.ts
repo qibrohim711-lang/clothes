@@ -21,7 +21,6 @@ import {
   SeasonType,
   Variant,
 } from '../types';
-import { mockProducts, mockCategories, mockBranches } from '../data/mockData';
 
 const API_BASE_URL = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -203,58 +202,21 @@ export const productsAPI = {
     totalPages: number;
     currentPage: number;
   }> => {
-    try {
-      const response = await apiClient.get('/products', { params });
-      return {
-        products: response.data.products,
-        total: response.data.total,
-        totalPages: response.data.totalPages,
-        currentPage: response.data.currentPage,
-      };
-    } catch (err) {
-      console.warn('[API] Products endpoint unavailable, using mock data fallback:', err);
-      let list = [...mockProducts];
-      if (params.search) {
-        const q = String(params.search).toLowerCase();
-        list = list.filter((p) => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q));
-      }
-      if (params.category) {
-        list = list.filter((p) => p.categoryId === params.category || p.slug.includes(String(params.category)));
-      }
-      if (params.gender) {
-        list = list.filter((p) => p.gender === params.gender);
-      }
-      if (params.season) {
-        list = list.filter((p) => p.season === params.season);
-      }
-      if (params.discountOnly) {
-        list = list.filter((p) => p.discountPrice && p.discountPrice > 0);
-      }
-      return {
-        products: list,
-        total: list.length,
-        totalPages: Math.ceil(list.length / (Number(params.limit) || 12)),
-        currentPage: Number(params.page || 1),
-      };
-    }
+    const response = await apiClient.get('/products', { params });
+    return {
+      products: response.data.products || [],
+      total: response.data.total || 0,
+      totalPages: response.data.totalPages || 1,
+      currentPage: response.data.currentPage || 1,
+    };
   },
 
   getBySlug: async (slug: string): Promise<{ product: Product; similarProducts: Product[] }> => {
-    try {
-      const response = await apiClient.get(`/products/${slug}`);
-      return {
-        product: response.data.product,
-        similarProducts: response.data.similarProducts || [],
-      };
-    } catch (err) {
-      console.warn(`[API] Product details for '${slug}' unavailable, using mock fallback:`, err);
-      const found = mockProducts.find((p) => p.slug === slug || p._id === slug) || mockProducts[0];
-      const similar = mockProducts.filter((p) => p.categoryId === found.categoryId && p._id !== found._id).slice(0, 4);
-      return {
-        product: found,
-        similarProducts: similar,
-      };
-    }
+    const response = await apiClient.get(`/products/${slug}`);
+    return {
+      product: response.data.product,
+      similarProducts: response.data.similarProducts || [],
+    };
   },
 
   create: async (payload: ProductCreatePayload): Promise<{ success: boolean; message: string; product: Product }> => {
@@ -278,15 +240,10 @@ export const productsAPI = {
 
 export const categoriesAPI = {
   getAll: async (includeInactive = false): Promise<Category[]> => {
-    try {
-      const response = await apiClient.get('/categories', {
-        params: includeInactive ? { includeInactive: true } : undefined,
-      });
-      return response.data.categories || response.data;
-    } catch (err) {
-      console.warn('[API] Categories endpoint unavailable, using mock fallback:', err);
-      return mockCategories;
-    }
+    const response = await apiClient.get('/categories', {
+      params: includeInactive ? { includeInactive: true } : undefined,
+    });
+    return response.data.categories || response.data;
   },
 
   create: async (payload: {
@@ -314,15 +271,10 @@ export const categoriesAPI = {
 
 export const branchesAPI = {
   getAll: async (includeInactive = false): Promise<Branch[]> => {
-    try {
-      const response = await apiClient.get('/branches', {
-        params: includeInactive ? { includeInactive: true } : undefined,
-      });
-      return response.data.branches || response.data;
-    } catch (err) {
-      console.warn('[API] Branches endpoint unavailable, using mock fallback:', err);
-      return mockBranches;
-    }
+    const response = await apiClient.get('/branches', {
+      params: includeInactive ? { includeInactive: true } : undefined,
+    });
+    return response.data.branches || response.data;
   },
 
   getStaffManagers: async (): Promise<{ success: boolean; staff: BranchManagerSummary[] }> => {

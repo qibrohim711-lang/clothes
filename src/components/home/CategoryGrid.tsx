@@ -1,20 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
-import { mockCategories } from '../../data/mockData';
 import { categoriesAPI } from '../../services/api';
 import { Category } from '../../types';
 
 export const CategoryGrid: React.FC = () => {
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     categoriesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
+      if (isMounted && data) {
         setCategories(data);
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };

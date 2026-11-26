@@ -4,7 +4,6 @@ import { X, Heart, ShoppingBag, ChevronRight, User, Phone, Search, Package, LogO
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
-import { mockCategories } from '../../data/mockData';
 import { categoriesAPI } from '../../services/api';
 import { Category } from '../../types';
 
@@ -18,7 +17,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose, onOpenS
   const { totalItemCount } = useCart();
   const { totalFavoritesCount } = useFavorites();
   const { user, isAuthenticated, logout } = useAuth();
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [categories, setCategories] = useState<Category[]>([]);
 
   useEffect(() => {
     let isMounted = true;

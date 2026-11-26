@@ -6,7 +6,6 @@ import {
   Calendar,
   ChevronDown,
 } from 'lucide-react';
-import { mockBranches } from '../data/mockData';
 import { branchesAPI } from '../services/api';
 import { Branch } from '../types';
 import { useToast } from '../context/ToastContext';
@@ -17,26 +16,20 @@ export const ContactPage: React.FC = () => {
   const initialStoreId = searchParams.get('store');
   const { showToast } = useToast();
 
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
-  const [selectedBranch, setSelectedBranch] = useState<Branch>(() => {
-    return (
-      mockBranches.find((b) => b._id === initialStoreId) || mockBranches[0]
-    );
-  });
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
       if (isMounted && data && data.length > 0) {
         setBranches(data);
-        if (initialStoreId) {
-          const match = data.find((b) => b._id === initialStoreId);
-          if (match) setSelectedBranch(match);
-        } else {
-          setSelectedBranch(data[0]);
-        }
+        const match = initialStoreId ? data.find((b) => b._id === initialStoreId) : null;
+        const chosen = match || data[0];
+        setSelectedBranch(chosen);
+        setFormData((prev) => ({ ...prev, store: chosen._id }));
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -47,7 +40,7 @@ export const ContactPage: React.FC = () => {
     email: '',
     phone: '',
     topic: 'fitting',
-    store: selectedBranch._id,
+    store: '',
     date: '',
     message: '',
   });
@@ -68,7 +61,7 @@ export const ContactPage: React.FC = () => {
     showToast({
       type: 'success',
       title: 'Appointment Request Received',
-      message: `Our concierge at ${selectedBranch.name} will contact you shortly to confirm your private salon session.`,
+      message: `Our concierge at ${selectedBranch?.name || 'STYLESTORE'} will contact you shortly to confirm your private salon session.`,
     });
 
     setFormData({
@@ -76,7 +69,7 @@ export const ContactPage: React.FC = () => {
       email: '',
       phone: '',
       topic: 'fitting',
-      store: selectedBranch._id,
+      store: selectedBranch?._id || '',
       date: '',
       message: '',
     });
@@ -127,7 +120,7 @@ export const ContactPage: React.FC = () => {
               Select a Boutique ({branches.length})
             </span>
             {branches.map((branch) => {
-              const isSelected = selectedBranch._id === branch._id;
+              const isSelected = selectedBranch?._id === branch._id;
               return (
                 <div
                   key={branch._id}
@@ -165,17 +158,17 @@ export const ContactPage: React.FC = () => {
               </div>
 
               <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#111111] mb-4">
-                {selectedBranch.name}
+                {selectedBranch?.name || 'STYLESTORE Flagship'}
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-y border-[#E5E5E5] text-xs">
                 <div className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-[#767676] block">Address</span>
                   <p className="text-[#111111] font-medium leading-relaxed">
-                    {selectedBranch.address}
+                    {selectedBranch?.address || 'Amir Temur Avenue 45, Tashkent'}
                   </p>
                   <a
-                    href={`https://maps.google.com/?q=${encodeURIComponent(selectedBranch.address)}`}
+                    href={`https://maps.google.com/?q=${encodeURIComponent(selectedBranch?.address || 'Tashkent')}`}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-block text-[11px] font-semibold text-[#C5A46D] hover:underline pt-1"
@@ -186,13 +179,13 @@ export const ContactPage: React.FC = () => {
 
                 <div className="space-y-1">
                   <span className="text-[10px] font-bold uppercase text-[#767676] block">Direct Concierge</span>
-                  <p className="text-[#111111] font-medium">{selectedBranch.phone}</p>
-                  <p className="text-[#767676]">concierge@stylestore.com</p>
+                  <p className="text-[#111111] font-medium">{selectedBranch?.phone || '+998 71 200 11 22'}</p>
+                  <p className="text-[#767676]">concierge@stylestore.uz</p>
                 </div>
 
                 <div className="sm:col-span-2 space-y-1">
                   <span className="text-[10px] font-bold uppercase text-[#767676] block">Operating Hours</span>
-                  <p className="text-xs text-[#111111] font-medium">{selectedBranch.workingHours}</p>
+                  <p className="text-xs text-[#111111] font-medium">{selectedBranch?.workingHours || 'Mon - Sun: 10:00 - 22:00'}</p>
                 </div>
               </div>
             </div>

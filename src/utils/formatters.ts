@@ -1,5 +1,4 @@
-import { Product } from '../types';
-import { mockCategories } from '../data/mockData';
+import { Product, Category } from '../types';
 
 export const formatCurrency = (amount: number, currency: string = 'USD'): string => {
   return new Intl.NumberFormat('en-US', {
@@ -39,21 +38,53 @@ export const formatDate = (dateString: string): string => {
   }
 };
 
-export const getCategoryName = (categoryId: string): string => {
-  const cat = mockCategories.find((c) => c._id === categoryId || c.slug === categoryId);
-  return cat ? cat.name : 'Atelier';
+export const getCategoryName = (
+  categoryOrId: string | { _id?: string; name?: string; slug?: string } | undefined | null,
+  categories?: Category[]
+): string => {
+  if (!categoryOrId) return 'Collection';
+  if (typeof categoryOrId === 'object' && categoryOrId.name) {
+    return categoryOrId.name;
+  }
+  const strId = typeof categoryOrId === 'object' ? categoryOrId._id || categoryOrId.slug || '' : categoryOrId;
+  if (categories && categories.length > 0) {
+    const match = categories.find((c) => c._id === strId || c.slug === strId);
+    if (match) return match.name;
+  }
+  return 'Collection';
+};
+
+export const getCategoryIdString = (
+  categoryOrId: string | { _id?: string; slug?: string } | undefined | null
+): string => {
+  if (!categoryOrId) return '';
+  if (typeof categoryOrId === 'object') return categoryOrId._id || '';
+  return categoryOrId;
+};
+
+const getBranchIdString = (branchIdOrObj: unknown): string => {
+  if (!branchIdOrObj) return '';
+  if (typeof branchIdOrObj === 'object' && branchIdOrObj !== null && '_id' in branchIdOrObj) {
+    return String((branchIdOrObj as { _id: string })._id);
+  }
+  return String(branchIdOrObj);
 };
 
 /**
- * Total stock across all branches and variants
+ * Total available (unreserved) stock across all branches and variants
  */
 export const getProductTotalStock = (product: Product): number => {
-  return product.branchStock.reduce((sum, item) => sum + item.stock, 0);
+  if (!product.branchStock || product.branchStock.length === 0) {
+    return product.availableStock ?? product.totalStock ?? 0;
+  }
+  return product.branchStock.reduce((sum, item) => {
+    const reserved = (item as unknown as { reservedStock?: number }).reservedStock || 0;
+    return sum + Math.max(0, item.stock - reserved);
+  }, 0);
 };
 
 /**
- * Returns available stock for a specific color and size.
- * If branchId is specified, returns stock at that branch; otherwise sums across all branches.
+ * Returns available stock (stock - reservedStock) for a specific color and size.
  */
 export const getVariantStock = (
   product: Product,
@@ -61,20 +92,27 @@ export const getVariantStock = (
   size: string,
   branchId?: string
 ): number => {
+  if (!product.branchStock) return 0;
+
   if (branchId) {
     const match = product.branchStock.find(
-      (b) => b.branchId === branchId && b.color === color && b.size === size
+      (b) => getBranchIdString(b.branchId) === branchId && b.color === color && b.size === size
     );
-    return match ? match.stock : 0;
+    if (!match) return 0;
+    const reserved = (match as unknown as { reservedStock?: number }).reservedStock || 0;
+    return Math.max(0, match.stock - reserved);
   }
 
   return product.branchStock
     .filter((b) => b.color === color && b.size === size)
-    .reduce((sum, b) => sum + b.stock, 0);
+    .reduce((sum, b) => {
+      const reserved = (b as unknown as { reservedStock?: number }).reservedStock || 0;
+      return sum + Math.max(0, b.stock - reserved);
+    }, 0);
 };
 
 /**
- * Returns unique color options with hex codes and whether that color has any stock anywhere.
+ * Returns unique color options with hex codes and whether that color has any available stock.
  */
 export const getAvailableColors = (
   product: Product
@@ -87,10 +125,11 @@ export const getAvailableColors = (
     }
   });
 
-  product.branchStock.forEach((bs) => {
+  (product.branchStock || []).forEach((bs) => {
     const entry = map.get(bs.color);
     if (entry) {
-      entry.totalStock += bs.stock;
+      const reserved = (bs as unknown as { reservedStock?: number }).reservedStock || 0;
+      entry.totalStock += Math.max(0, bs.stock - reserved);
     }
   });
 
@@ -103,30 +142,24 @@ export const getAvailableColors = (
 };
 
 /**
- * Returns unique sizes for a product, optionally filtered by a selected color.
+ * Returns unique sizes available for a given color with available stock counts.
  */
 export const getAvailableSizesForColor = (
   product: Product,
-  selectedColor?: string
-): { size: string; inStock: boolean; stock: number }[] => {
-  const uniqueSizes = Array.from(new Set(product.variants.map((v) => v.size)));
+  color: string
+): { size: string; stock: number; inStock: boolean }[] => {
+  const sizesForColor = product.variants
+    .filter((v) => v.color === color)
+    .map((v) => v.size);
+
+  const uniqueSizes = Array.from(new Set(sizesForColor));
 
   return uniqueSizes.map((size) => {
-    let stock = 0;
-    if (selectedColor) {
-      stock = product.branchStock
-        .filter((b) => b.color === selectedColor && b.size === size)
-        .reduce((sum, b) => sum + b.stock, 0);
-    } else {
-      stock = product.branchStock
-        .filter((b) => b.size === size)
-        .reduce((sum, b) => sum + b.stock, 0);
-    }
-
+    const stock = getVariantStock(product, color, size);
     return {
       size,
-      inStock: stock > 0,
       stock,
+      inStock: stock > 0,
     };
   });
 };

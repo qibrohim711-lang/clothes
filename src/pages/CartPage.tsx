@@ -4,8 +4,7 @@ import { Trash2, Heart, ArrowRight, ShieldCheck, ShoppingBag, Tag, Store, MapPin
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useToast } from '../context/ToastContext';
-import { mockProducts, mockBranches } from '../data/mockData';
-import { branchesAPI } from '../services/api';
+import { branchesAPI, productsAPI } from '../services/api';
 import { Branch } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
@@ -29,15 +28,15 @@ export const CartPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [promoInput, setPromoInput] = useState('');
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [branches, setBranches] = useState<Branch[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     branchesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
+      if (isMounted && data) {
         setBranches(data);
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -66,11 +65,15 @@ export const CartPage: React.FC = () => {
     }
   };
 
-  const handleMoveToWishlist = (productId: string, cartItemId: string) => {
-    const product = mockProducts.find((p) => p._id === productId || p.slug === productId);
-    if (product) {
-      toggleFavorite(product);
-      removeFromCart(cartItemId);
+  const handleMoveToWishlist = async (productId: string, cartItemId: string) => {
+    try {
+      const res = await productsAPI.getBySlug(productId);
+      if (res.product) {
+        toggleFavorite(res.product);
+        removeFromCart(cartItemId);
+      }
+    } catch {
+      showToast({ type: 'error', title: 'Unavailable', message: 'Could not move item to wishlist.' });
     }
   };
 

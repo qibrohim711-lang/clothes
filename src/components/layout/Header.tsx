@@ -9,7 +9,6 @@ import { SearchModal } from '../common/SearchModal';
 import { MobileMenu } from './MobileMenu';
 import { categoriesAPI } from '../../services/api';
 import { Category } from '../../types';
-import { mockCategories } from '../../data/mockData';
 
 export const Header: React.FC = () => {
   const { totalItemCount, toggleCartDrawer } = useCart();
@@ -26,7 +25,7 @@ export const Header: React.FC = () => {
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const [categories, setCategories] = useState<Category[]>(mockCategories);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
   const userDropdownRef = useRef<HTMLDivElement>(null);
 

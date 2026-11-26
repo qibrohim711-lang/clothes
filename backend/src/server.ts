@@ -1,5 +1,7 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import { connectDB } from './config/db';
 import { errorHandler, notFound } from './middleware/errorMiddleware';
@@ -22,22 +24,35 @@ dotenv.config();
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
 
-// CORS configuration
-const allowedOrigins = [
-  'http://localhost:5173',
-  'http://localhost:3000',
-  process.env.CLIENT_URL,
-].filter(Boolean) as string[];
+// Security HTTP Headers
+app.use(helmet());
+
+// Strict CORS supporting comma-separated CLIENT_URL (local dev + Vercel production)
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const allowedOrigins = Array.from(
+  new Set([
+    'http://localhost:5173',
+    'http://localhost:3000',
+    ...envOrigins,
+  ])
+);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, curl, Postman)
+      // Allow server-to-server / curl / Render health checks with no Origin header
       if (!origin) return callback(null, true);
-      if (allowedOrigins.some((allowed) => origin.startsWith(allowed) || allowed === '*')) {
+      if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         return callback(null, true);
       }
-      return callback(null, true); // Permissive in development
+      if (process.env.NODE_ENV !== 'production') {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS Policy: Origin '${origin}' is not allowed`), false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -45,11 +60,35 @@ app.use(
   })
 );
 
+// General API Rate Limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 500,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: { success: false, message: 'Too many requests, please try again later.' },
+});
+
+// Strict Auth Brute-Force Rate Limiting
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: { success: false, message: 'Too many authentication attempts, please wait 15 minutes.' },
+});
+
+app.use('/api', apiLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Health Check API
-app.get('/api/health', (req: Request, res: Response) => {
+// Health Check API (Render compatible)
+app.get('/api/health', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -70,16 +109,14 @@ app.use('/api/discounts', discountRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingsRoutes);
 
-// Error handling middleware
+// Centralized Error Handling Middleware
 app.use(notFound);
 app.use(errorHandler);
 
-// Connect DB and Start Server
 const startServer = async () => {
   try {
     await connectDB();
 
-    // Auto-seed database if empty
     const categoryCount = await Category.countDocuments();
     if (categoryCount === 0) {
       console.log('[STYLESTORE] Database is empty. Seeding initial collections...');
@@ -87,8 +124,7 @@ const startServer = async () => {
     }
 
     app.listen(PORT, () => {
-      console.log(`[STYLESTORE] Server is running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
-      console.log(`[STYLESTORE] API Base URL: http://localhost:${PORT}/api`);
+      console.log(`[STYLESTORE] Server running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
     });
   } catch (error) {
     console.error('[STYLESTORE] Failed to start server:', error);
@@ -96,9 +132,9 @@ const startServer = async () => {
   }
 };
 
-// Start if not in test mode
 if (process.env.NODE_ENV !== 'test') {
   startServer();
 }
 
+export { app };
 export default app;

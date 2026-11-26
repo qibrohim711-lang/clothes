@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
-import { mockProducts } from '../../data/mockData';
 import { productsAPI } from '../../services/api';
 import { ProductCard } from '../common/ProductCard';
 import { Product } from '../../types';
@@ -11,15 +10,15 @@ interface SectionProps {
 }
 
 export const BestSellersSection: React.FC<SectionProps> = ({ onQuickView }) => {
-  const [products, setProducts] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     productsAPI.getAll({ isBestSeller: 'true', limit: 8 }).then((res) => {
-      if (isMounted && res.products && res.products.length > 0) {
+      if (isMounted && res.products) {
         setProducts(res.products);
       }
-    });
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };

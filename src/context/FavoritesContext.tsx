@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { Product } from '../types';
-import { mockProducts } from '../data/mockData';
 import { useToast } from './ToastContext';
 
 interface FavoritesContextType {
@@ -14,29 +13,31 @@ interface FavoritesContextType {
   clearFavorites: () => void;
 }
 
-const FAVORITES_STORAGE_KEY = 'stylestore_favorites_v2';
+const FAVORITES_PRODUCTS_KEY = 'stylestore_favorite_products_v2';
 
 const FavoritesContext = createContext<FavoritesContextType | undefined>(undefined);
 
 export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { showToast } = useToast();
 
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+  const [favoriteProducts, setFavoriteProducts] = useState<Product[]>(() => {
     try {
-      const saved = localStorage.getItem(FAVORITES_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as string[]) : ['prod_001', 'prod_007'];
+      const saved = localStorage.getItem(FAVORITES_PRODUCTS_KEY);
+      return saved ? (JSON.parse(saved) as Product[]) : [];
     } catch {
-      return ['prod_001', 'prod_007'];
+      return [];
     }
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
+      localStorage.setItem(FAVORITES_PRODUCTS_KEY, JSON.stringify(favoriteProducts));
     } catch (err) {
       console.error('Failed to save favorites to localStorage', err);
     }
-  }, [favoriteIds]);
+  }, [favoriteProducts]);
+
+  const favoriteIds = useMemo(() => favoriteProducts.map((p) => p._id), [favoriteProducts]);
 
   const isFavorite = useCallback(
     (productId: string) => {
@@ -47,10 +48,9 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const addToFavorites = useCallback(
     (product: Product) => {
-      const id = product._id;
-      setFavoriteIds((prev) => {
-        if (prev.includes(id)) return prev;
-        return [...prev, id];
+      setFavoriteProducts((prev) => {
+        if (prev.some((item) => item._id === product._id)) return prev;
+        return [...prev, product];
       });
 
       showToast({
@@ -64,8 +64,8 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const removeFromFavorites = useCallback(
     (productId: string) => {
-      const matched = mockProducts.find((p) => p._id === productId || p.slug === productId);
-      setFavoriteIds((prev) => prev.filter((id) => id !== productId));
+      const matched = favoriteProducts.find((p) => p._id === productId || p.slug === productId);
+      setFavoriteProducts((prev) => prev.filter((item) => item._id !== productId));
 
       showToast({
         type: 'info',
@@ -73,7 +73,7 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         message: matched ? matched.name : undefined,
       });
     },
-    [showToast]
+    [favoriteProducts, showToast]
   );
 
   const toggleFavorite = useCallback(
@@ -88,14 +88,10 @@ export const FavoritesProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const clearFavorites = useCallback(() => {
-    setFavoriteIds([]);
+    setFavoriteProducts([]);
   }, []);
 
-  const favoriteProducts = useMemo(() => {
-    return mockProducts.filter((product) => favoriteIds.includes(product._id));
-  }, [favoriteIds]);
-
-  const totalFavoritesCount = favoriteIds.length;
+  const totalFavoritesCount = favoriteProducts.length;
 
   return (
     <FavoritesContext.Provider

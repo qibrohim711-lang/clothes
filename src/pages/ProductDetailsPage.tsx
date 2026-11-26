@@ -13,7 +13,6 @@ import {
   ArrowRight,
   Store,
 } from 'lucide-react';
-import { mockProducts, mockBranches } from '../data/mockData';
 import { productsAPI, branchesAPI, reviewsAPI } from '../services/api';
 import { Review, UserReviewSubmission, Product, Branch } from '../types';
 import {
@@ -22,6 +21,7 @@ import {
   calculateSavings,
   formatDate,
   getCategoryName,
+  getCategoryIdString,
   getAvailableColors,
   getAvailableSizesForColor,
   getVariantStock,
@@ -43,32 +43,31 @@ export const ProductDetailsPage: React.FC = () => {
   const { showToast } = useToast();
   const { user, isAuthenticated } = useAuth();
 
-  // Find product by slug or _id (initialize with mock if found, then fetch from API)
-  const [product, setProduct] = useState<Product | null>(() => {
-    return mockProducts.find((p) => p.slug === slug || p._id === slug) || null;
-  });
-  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [similarProducts, setSimilarProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Fetch product and branch details from API
   useEffect(() => {
     let isMounted = true;
-    if (slug) {
-      productsAPI.getBySlug(slug).then((res) => {
-        if (isMounted && res.product) {
-          setProduct(res.product);
-          if (res.similarProducts && res.similarProducts.length > 0) {
-            setSimilarProducts(res.similarProducts);
-          }
-        }
-      });
-    }
+    setIsLoading(true);
 
-    branchesAPI.getAll().then((data) => {
-      if (isMounted && data && data.length > 0) {
-        setBranches(data);
-      }
-    });
+    Promise.all([
+      slug ? productsAPI.getBySlug(slug) : Promise.resolve({ product: null, similarProducts: [] }),
+      branchesAPI.getAll(),
+    ])
+      .then(([prodRes, branchList]) => {
+        if (!isMounted) return;
+        setProduct(prodRes.product || null);
+        setSimilarProducts(prodRes.similarProducts || []);
+        setBranches(branchList || []);
+      })
+      .catch(() => {
+        if (isMounted) setProduct(null);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
     return () => {
       isMounted = false;
@@ -134,6 +133,14 @@ export const ProductDetailsPage: React.FC = () => {
     }
   }, [product, branches]);
 
+  if (isLoading) {
+    return (
+      <div className="py-24 flex justify-center items-center min-h-[60vh]">
+        <div className="w-8 h-8 border-2 border-[#111111] border-t-[#C5A46D] rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   if (!product) {
     return (
       <div className="py-20 max-w-7xl mx-auto px-4">
@@ -149,6 +156,7 @@ export const ProductDetailsPage: React.FC = () => {
   const discountPercent = calculateDiscountPercentage(product.price, product.discountPrice);
   const savings = calculateSavings(product.price, product.discountPrice);
   const categoryName = getCategoryName(product.categoryId);
+  const categoryIdStr = getCategoryIdString(product.categoryId);
 
   const currentColorObj = colorOptions.find((c) => c.color === selectedColor) || colorOptions[0];
 
@@ -157,16 +165,10 @@ export const ProductDetailsPage: React.FC = () => {
   const isVariantOutOfStock = availableStockForSelection <= 0;
 
   // Selected branch stock
-  const selectedBranchObj = branches.find((b) => b._id === selectedBranchId) || branches[0] || mockBranches[0];
+  const selectedBranchObj = branches.find((b) => b._id === selectedBranchId) || branches[0];
   const stockAtSelectedBranch = getVariantStock(product, selectedColor, selectedSize, selectedBranchId);
 
-  // Similar products fallback if API didn't return any
-  const displayedSimilarProducts: Product[] =
-    similarProducts.length > 0
-      ? similarProducts
-      : mockProducts
-          .filter((p) => p._id !== product._id && (p.categoryId === product.categoryId || p.gender === product.gender))
-          .slice(0, 4);
+  const displayedSimilarProducts: Product[] = similarProducts.slice(0, 4);
 
   const handleColorSelect = (color: string) => {
     setSelectedColor(color);
@@ -288,7 +290,7 @@ export const ProductDetailsPage: React.FC = () => {
         <Breadcrumbs
           items={[
             { label: 'Catalog', href: '/catalog' },
-            { label: categoryName, href: `/catalog?category=${product.categoryId}` },
+            { label: categoryName, href: `/catalog?category=${categoryIdStr}` },
             { label: product.name },
           ]}
         />
@@ -540,10 +542,12 @@ export const ProductDetailsPage: React.FC = () => {
                   </select>
                 </div>
 
-                <div className="text-[11px] text-[#767676] flex items-center justify-between pt-1 border-t border-[#E5E5E5]">
-                  <span>{selectedBranchObj.address}</span>
-                  <span className="font-medium text-[#111111]">{selectedBranchObj.phone}</span>
-                </div>
+                {selectedBranchObj && (
+                  <div className="text-[11px] text-[#767676] flex items-center justify-between pt-1 border-t border-[#E5E5E5]">
+                    <span>{selectedBranchObj.address}</span>
+                    <span className="font-medium text-[#111111]">{selectedBranchObj.phone}</span>
+                  </div>
+                )}
               </div>
 
               {/* Quantity Selector & Action Buttons */}
@@ -728,21 +732,31 @@ export const ProductDetailsPage: React.FC = () => {
                   <p className="text-xs text-[#767676] py-4">No reviews yet for this piece. Be the first client to review it!</p>
                 ) : (
                   <div className="space-y-4">
-                    {reviewsList.map((rev) => (
-                      <div key={rev._id} className="p-4 border border-[#E5E5E5] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-[#111111]">{rev.author}</span>
-                          <span className="text-[11px] text-[#767676]">{formatDate(rev.date)}</span>
+                    {reviewsList.map((rev) => {
+                      const rawCust = (rev as unknown as { customerId?: { firstName?: string; lastName?: string } }).customerId;
+                      const authorName =
+                        rev.author ||
+                        (rawCust ? `${rawCust.firstName || ''} ${rawCust.lastName || ''}`.trim() : 'Verified Client');
+                      const reviewDate = rev.date || (rev as unknown as { createdAt?: string }).createdAt || new Date().toISOString();
+
+                      return (
+                        <div key={rev._id} className="p-4 border border-[#E5E5E5] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-xs text-[#111111]">{authorName}</span>
+                            <span className="text-[11px] text-[#767676]">{formatDate(reviewDate)}</span>
+                          </div>
+                          <div className="flex text-amber-500">
+                            {Array.from({ length: rev.rating }).map((_, i) => (
+                              <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                            ))}
+                          </div>
+                          {rev.title && (
+                            <h5 className="font-serif text-sm font-semibold text-[#111111]">{rev.title}</h5>
+                          )}
+                          <p className="text-xs text-[#333333] font-light leading-relaxed">{rev.comment}</p>
                         </div>
-                        <div className="flex text-amber-500">
-                          {Array.from({ length: rev.rating }).map((_, i) => (
-                            <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                          ))}
-                        </div>
-                        <h5 className="font-serif text-sm font-semibold text-[#111111]">{rev.title}</h5>
-                        <p className="text-xs text-[#333333] font-light leading-relaxed">{rev.comment}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -763,7 +777,7 @@ export const ProductDetailsPage: React.FC = () => {
                 </h3>
               </div>
               <Link
-                to={`/catalog?category=${product.categoryId}`}
+                to={`/catalog?category=${categoryIdStr}`}
                 className="text-xs font-semibold uppercase tracking-wider text-[#111111] hover:text-[#C5A46D] transition-colors flex items-center gap-1"
               >
                 <span>View All</span>

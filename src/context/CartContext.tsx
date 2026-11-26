@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import { CartItem, CartSummary, PromoCode } from '../types';
-import { mockPromoCodes } from '../data/mockData';
+import { settingsAPI } from '../services/api';
 import { useToast } from './ToastContext';
 
 interface CartContextType {
@@ -53,6 +53,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+
+  const [shippingFee, setShippingFee] = useState(STANDARD_SHIPPING_RATE);
+  const [freeShippingThreshold, setFreeShippingThreshold] = useState(FREE_SHIPPING_THRESHOLD);
+
+  useEffect(() => {
+    settingsAPI
+      .get()
+      .then((res) => {
+        if (res.settings) {
+          setShippingFee(res.settings.deliveryFee ?? STANDARD_SHIPPING_RATE);
+          setFreeShippingThreshold(res.settings.freeDeliveryThreshold ?? FREE_SHIPPING_THRESHOLD);
+        }
+      })
+      .catch(() => {
+        // Retain standard rates if settings API temporarily unreachable
+      });
+  }, []);
 
   const [selectedBranchId, setSelectedBranchIdState] = useState<string>(() => {
     try {
@@ -172,33 +189,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const applyPromo = useCallback(
-    (inputCode: string): { success: boolean; message: string } => {
-      const cleanCode = inputCode.trim().toUpperCase();
-      const matched = mockPromoCodes.find((p) => p.code.toUpperCase() === cleanCode);
-
-      if (!matched) {
-        return { success: false, message: 'Invalid or expired promotional code' };
-      }
-
-      const currentSubtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-      if (matched.minSpend && currentSubtotal < matched.minSpend) {
-        return {
-          success: false,
-          message: `Code ${matched.code} requires a minimum order of $${matched.minSpend}`,
-        };
-      }
-
-      setAppliedPromo(matched);
-      showToast({
-        type: 'success',
-        title: 'Promo Code Applied',
-        message: matched.description,
-      });
-
-      return { success: true, message: `Promo code ${matched.code} applied!` };
+    (_inputCode: string): { success: boolean; message: string } => {
+      return {
+        success: false,
+        message: 'Promotional campaign discounts are evaluated and applied automatically on eligible items at checkout.',
+      };
     },
-    [items, showToast]
+    []
   );
 
   const removePromo = useCallback(() => {
@@ -226,12 +223,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const discountedSubtotal = Math.max(0, subtotal - discount);
-    const hasFreeShipping = subtotal >= FREE_SHIPPING_THRESHOLD || items.length === 0;
-    const shipping = hasFreeShipping || items.length === 0 ? 0 : STANDARD_SHIPPING_RATE;
+    const hasFreeShipping =
+      (freeShippingThreshold > 0 && subtotal >= freeShippingThreshold) || items.length === 0;
+    const shipping = hasFreeShipping || items.length === 0 ? 0 : shippingFee;
     const estimatedTax = discountedSubtotal * ESTIMATED_TAX_RATE;
     const total = discountedSubtotal + shipping + estimatedTax;
 
-    const amountNeededForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+    const amountNeededForFreeShipping =
+      freeShippingThreshold > 0 ? Math.max(0, freeShippingThreshold - subtotal) : 0;
 
     return {
       subtotal,
@@ -239,12 +238,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       shipping,
       estimatedTax,
       total,
-      freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+      freeShippingThreshold,
       amountNeededForFreeShipping,
       hasFreeShipping,
       appliedPromo: appliedPromo || undefined,
     };
-  }, [items, appliedPromo]);
+  }, [items, appliedPromo, freeShippingThreshold, shippingFee]);
 
   const openCartDrawer = () => setIsCartDrawerOpen(true);
   const closeCartDrawer = () => setIsCartDrawerOpen(false);

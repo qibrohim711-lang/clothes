@@ -68,4 +68,6 @@ const discountSchema = new Schema<IDiscount>(
   }
 );
 
+discountSchema.index({ isActive: 1, startDate: 1, endDate: 1 });
+
 export const Discount = mongoose.model<IDiscount>('Discount', discountSchema);

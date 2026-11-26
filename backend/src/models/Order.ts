@@ -199,4 +199,8 @@ const orderSchema = new Schema<IOrder>(
   }
 );
 
+orderSchema.index({ customerId: 1, branchId: 1, createdAt: -1 });
+orderSchema.index({ branchId: 1, createdAt: -1 });
+orderSchema.index({ createdAt: -1 });
+
 export const Order = mongoose.model<IOrder>('Order', orderSchema);
