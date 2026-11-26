@@ -1,10 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
-import mongoose, { Types } from 'mongoose';
+import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import { Product } from '../models/Product';
 import { Category } from '../models/Category';
 import { Inventory } from '../models/Inventory';
+import { Order } from '../models/Order';
 import { Review } from '../models/Review';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { getActiveDiscounts, calculateEffectiveProductPrice } from '../utils/discountHelper';
 
 export const getProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -20,6 +23,8 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
       maxPrice,
       discountOnly,
       inStock,
+      branchId,
+      includeInactive,
       sort,
       page = 1,
       limit = 12,
@@ -28,6 +33,22 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
     } = req.query;
 
     const query: any = { isActive: true };
+
+    // Only allow includeInactive=true for authenticated staff
+    if (String(includeInactive) === 'true' && req.headers.authorization?.startsWith('Bearer ')) {
+      try {
+        const token = req.headers.authorization.split(' ')[1];
+        const decoded = jwt.verify(
+          token,
+          process.env.JWT_SECRET || 'stylestore_jwt_secret_key_2026'
+        ) as { role?: string };
+        if (decoded.role && decoded.role !== 'customer') {
+          delete query.isActive;
+        }
+      } catch {
+        // Keep isActive: true if token invalid
+      }
+    }
 
     // Search filter
     if (search && typeof search === 'string' && search.trim() !== '') {
@@ -49,7 +70,6 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
         if (foundCategory) {
           query.categoryId = foundCategory._id;
         } else {
-          // No products can match a non-existent category slug
           query.categoryId = new mongoose.Types.ObjectId();
         }
       }
@@ -92,11 +112,6 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
       if (maxPrice) query.price.$lte = Number(maxPrice);
     }
 
-    // Discount only filter
-    if (String(discountOnly) === 'true') {
-      query.discountPrice = { $ne: null, $gt: 0 };
-    }
-
     // Flags
     if (isNewArrival === 'true') {
       query.isNewArrival = true;
@@ -120,10 +135,10 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
     }
 
     const pageNum = Math.max(1, Number(page));
-    const limitNum = Math.max(1, Math.min(100, Number(limit)));
+    const limitNum = Math.max(1, Math.min(200, Number(limit)));
     const skip = (pageNum - 1) * limitNum;
 
-    const [products, total] = await Promise.all([
+    const [products, total, activeDiscounts] = await Promise.all([
       Product.find(query)
         .populate('categoryId', 'name slug image')
         .sort(sortOptions)
@@ -131,20 +146,25 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
         .limit(limitNum)
         .lean(),
       Product.countDocuments(query),
+      getActiveDiscounts(typeof branchId === 'string' ? branchId : null),
     ]);
 
     // Attach inventory stock per product
     const productIds = products.map((p) => p._id);
-    const inventories = await Inventory.find({ productId: { $in: productIds } }).lean();
+    const invFilter: any = { productId: { $in: productIds } };
+    if (branchId && typeof branchId === 'string' && mongoose.Types.ObjectId.isValid(branchId)) {
+      invFilter.branchId = new mongoose.Types.ObjectId(branchId);
+    }
+    const inventories = await Inventory.find(invFilter).lean();
 
-    // Group inventory by product
-    const inventoryMap: Record<string, { totalStock: number; branchStock: any[] }> = {};
+    const inventoryMap: Record<string, { totalStock: number; availableStock: number; branchStock: any[] }> = {};
     inventories.forEach((inv) => {
       const pid = inv.productId.toString();
       if (!inventoryMap[pid]) {
-        inventoryMap[pid] = { totalStock: 0, branchStock: [] };
+        inventoryMap[pid] = { totalStock: 0, availableStock: 0, branchStock: [] };
       }
       inventoryMap[pid].totalStock += inv.stock;
+      inventoryMap[pid].availableStock += Math.max(0, inv.stock - inv.reservedStock);
       inventoryMap[pid].branchStock.push({
         branchId: inv.branchId,
         color: inv.color,
@@ -155,14 +175,23 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
     });
 
     let enrichedProducts = products.map((product) => {
-      const invData = inventoryMap[product._id.toString()] || { totalStock: 0, branchStock: [] };
+      const invData = inventoryMap[product._id.toString()] || { totalStock: 0, availableStock: 0, branchStock: [] };
+      const priceCalc = calculateEffectiveProductPrice(product, activeDiscounts);
+
       return {
         ...product,
+        discountPrice: priceCalc.hasDiscount ? priceCalc.effectivePrice : undefined,
+        activeDiscountTitle: priceCalc.appliedDiscountTitle,
         totalStock: invData.totalStock,
+        availableStock: invData.availableStock,
         branchStock: invData.branchStock,
-        inStock: invData.totalStock > 0,
+        inStock: invData.availableStock > 0,
       };
     });
+
+    if (String(discountOnly) === 'true') {
+      enrichedProducts = enrichedProducts.filter((p) => p.discountPrice && p.discountPrice < p.price);
+    }
 
     if (String(inStock) === 'true') {
       enrichedProducts = enrichedProducts.filter((p) => p.inStock);
@@ -192,7 +221,10 @@ export const getProductByIdOrSlug = async (req: Request, res: Response, next: Ne
       productQuery = { slug: idOrSlug, isActive: true };
     }
 
-    const product = await Product.findOne(productQuery).populate('categoryId', 'name slug image').lean();
+    const [product, activeDiscounts] = await Promise.all([
+      Product.findOne(productQuery).populate('categoryId', 'name slug image').lean(),
+      getActiveDiscounts(),
+    ]);
 
     if (!product) {
       res.status(404).json({
@@ -202,33 +234,39 @@ export const getProductByIdOrSlug = async (req: Request, res: Response, next: Ne
       return;
     }
 
-    // Fetch branch inventory with populated branch info
-    const inventory = await Inventory.find({ productId: product._id })
-      .populate('branchId', 'name address phone workingHours')
-      .lean();
+    const [inventory, reviews, similarProductsRaw] = await Promise.all([
+      Inventory.find({ productId: product._id }).populate('branchId', 'name address phone workingHours').lean(),
+      Review.find({ productId: product._id })
+        .populate('customerId', 'firstName lastName')
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+      Product.find({
+        categoryId: (product.categoryId as any)?._id || product.categoryId,
+        _id: { $ne: product._id },
+        isActive: true,
+      })
+        .limit(4)
+        .lean(),
+    ]);
 
-    // Fetch recent reviews
-    const reviews = await Review.find({ productId: product._id })
-      .populate('customerId', 'firstName lastName')
-      .sort({ createdAt: -1 })
-      .limit(10)
-      .lean();
-
-    // Fetch similar products in same category
-    const similarProducts = await Product.find({
-      categoryId: (product.categoryId as any)?._id || product.categoryId,
-      _id: { $ne: product._id },
-      isActive: true,
-    })
-      .limit(4)
-      .lean();
-
+    const priceCalc = calculateEffectiveProductPrice(product, activeDiscounts);
     const totalStock = inventory.reduce((acc, curr) => acc + curr.stock, 0);
+
+    const similarProducts = similarProductsRaw.map((sp) => {
+      const spPrice = calculateEffectiveProductPrice(sp, activeDiscounts);
+      return {
+        ...sp,
+        discountPrice: spPrice.hasDiscount ? spPrice.effectivePrice : undefined,
+      };
+    });
 
     res.status(200).json({
       success: true,
       product: {
         ...product,
+        discountPrice: priceCalc.hasDiscount ? priceCalc.effectivePrice : undefined,
+        activeDiscountTitle: priceCalc.appliedDiscountTitle,
         totalStock,
         inStock: totalStock > 0,
         branchStock: inventory.map((inv) => ({
@@ -265,7 +303,8 @@ export const createProduct = async (req: AuthRequest, res: Response, next: NextF
       variants,
       isNewArrival,
       isBestSeller,
-      initialStock, // optional array of { branchId, color, size, stock }
+      isActive,
+      initialStock,
     } = req.body;
 
     const autoSlug =
@@ -294,10 +333,9 @@ export const createProduct = async (req: AuthRequest, res: Response, next: NextF
       variants: variants || [],
       isNewArrival: Boolean(isNewArrival),
       isBestSeller: Boolean(isBestSeller),
-      isActive: true,
+      isActive: isActive !== undefined ? Boolean(isActive) : true,
     });
 
-    // If initialStock is provided, create inventory entries
     if (Array.isArray(initialStock) && initialStock.length > 0) {
       const inventoryDocs = initialStock.map((item) => ({
         productId: newProduct._id,
@@ -343,7 +381,42 @@ export const updateProduct = async (req: AuthRequest, res: Response, next: NextF
 export const deleteProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { id } = req.params;
-    // Soft delete per specifications
+    const isHard = req.query.hard === 'true';
+
+    if (isHard) {
+      if (req.user?.role !== 'super_admin') {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: Only super_admin can permanently delete products',
+        });
+        return;
+      }
+
+      // Check historical order reference
+      const orderRef = await Order.exists({ 'items.productId': id });
+      if (orderRef) {
+        res.status(400).json({
+          success: false,
+          message: 'Cannot hard-delete this product because it is referenced in historical orders. Use Deactivate instead.',
+        });
+        return;
+      }
+
+      const deleted = await Product.findByIdAndDelete(id);
+      if (!deleted) {
+        res.status(404).json({ success: false, message: 'Product not found' });
+        return;
+      }
+
+      await Inventory.deleteMany({ productId: id });
+      res.status(200).json({
+        success: true,
+        message: 'Product permanently deleted',
+      });
+      return;
+    }
+
+    // Soft delete / toggle
     const product = await Product.findByIdAndUpdate(id, { isActive: false }, { new: true });
 
     if (!product) {
@@ -353,7 +426,8 @@ export const deleteProduct = async (req: AuthRequest, res: Response, next: NextF
 
     res.status(200).json({
       success: true,
-      message: 'Product soft-deleted successfully',
+      message: 'Product deactivated successfully',
+      product,
     });
   } catch (error) {
     next(error);
@@ -408,7 +482,6 @@ export const createProductReview = async (req: AuthRequest, res: Response, next:
       });
     }
 
-    // Recalculate average rating & reviewCount
     const allReviews = await Review.find({ productId: product._id });
     const totalRating = allReviews.reduce((sum, r) => sum + r.rating, 0);
     const avgRating = totalRating / allReviews.length;

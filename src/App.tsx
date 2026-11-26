@@ -20,6 +20,20 @@ import { ProfilePage } from './pages/ProfilePage';
 import { OrdersPage } from './pages/OrdersPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
+// Week 4 Admin Dashboard Components & Pages
+import { AdminRoleGuard } from './components/admin/AdminRoleGuard';
+import { AdminLayout } from './components/admin/AdminLayout';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
+import { AdminInventoryPage } from './pages/admin/AdminInventoryPage';
+import { AdminBranchesPage } from './pages/admin/AdminBranchesPage';
+import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
+import { AdminDiscountsPage } from './pages/admin/AdminDiscountsPage';
+import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -28,6 +42,7 @@ export const App: React.FC = () => {
           <FavoritesProvider>
             <CartProvider>
               <Routes>
+                {/* Public Customer Storefront Routes */}
                 <Route path="/" element={<MainLayout />}>
                   <Route index element={<HomePage />} />
                   <Route path="catalog" element={<CatalogPage />} />
@@ -42,6 +57,97 @@ export const App: React.FC = () => {
                   <Route path="login" element={<LoginPage />} />
                   <Route path="register" element={<RegisterPage />} />
                   <Route path="*" element={<NotFoundPage />} />
+                </Route>
+
+                {/* Role-Based Enterprise Admin Dashboard Routes (/admin/*) */}
+                <Route
+                  path="/admin"
+                  element={
+                    <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin', 'warehouse_manager']}>
+                      <AdminLayout />
+                    </AdminRoleGuard>
+                  }
+                >
+                  <Route
+                    index
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminDashboardPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="products"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminProductsPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="categories"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin']}>
+                        <AdminCategoriesPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="orders"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminOrdersPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="inventory"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin', 'warehouse_manager']}>
+                        <AdminInventoryPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="branches"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin']}>
+                        <AdminBranchesPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="customers"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminCustomersPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="discounts"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminDiscountsPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="reports"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin', 'branch_admin']}>
+                        <AdminReportsPage />
+                      </AdminRoleGuard>
+                    }
+                  />
+                  <Route
+                    path="settings"
+                    element={
+                      <AdminRoleGuard allowedRoles={['super_admin']}>
+                        <AdminSettingsPage />
+                      </AdminRoleGuard>
+                    }
+                  />
                 </Route>
               </Routes>
             </CartProvider>

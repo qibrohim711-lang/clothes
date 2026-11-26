@@ -6,6 +6,7 @@ export interface IDiscount extends Document {
   value: number;
   productIds: Types.ObjectId[];
   categoryIds: Types.ObjectId[];
+  branchId?: Types.ObjectId | null;
   startDate: Date;
   endDate: Date;
   isActive: boolean;
@@ -42,6 +43,12 @@ const discountSchema = new Schema<IDiscount>(
         ref: 'Category',
       },
     ],
+    branchId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Branch',
+      default: null,
+      index: true,
+    },
     startDate: {
       type: Date,
       required: true,

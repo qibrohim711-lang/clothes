@@ -83,6 +83,17 @@ export interface Category {
   slug: string;
   image: string;
   isActive: boolean;
+  productCount?: number;
+}
+
+export interface BranchManagerSummary {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phone?: string;
+  role?: UserRole;
+  branchId?: string | null;
 }
 
 export interface Branch {
@@ -91,7 +102,14 @@ export interface Branch {
   address: string;
   phone: string;
   workingHours: string;
+  managerId?: string | BranchManagerSummary | null;
   isActive: boolean;
+  totalStock?: number;
+  reservedStock?: number;
+  availableStock?: number;
+  variantsCount?: number;
+  totalOrders?: number;
+  totalSales?: number;
 }
 
 export interface Variant {
@@ -151,6 +169,9 @@ export interface Product {
   isNewArrival: boolean;
   isBestSeller: boolean;
   isActive: boolean;
+  totalStock?: number;
+  availableStock?: number;
+  activeDiscountTitle?: string | null;
   reviews?: Review[];
 }
 
@@ -214,3 +235,163 @@ export interface FilterState {
   inStockOnly: boolean;
   sortBy: SortOption;
 }
+
+// Week 4 Admin Dashboard Types
+
+export interface InventoryItem {
+  _id: string;
+  productId: {
+    _id: string;
+    name: string;
+    brand: string;
+    sku: string;
+    images: string[];
+    price: number;
+  };
+  branchId: {
+    _id: string;
+    name: string;
+    address: string;
+    phone?: string;
+  };
+  color: string;
+  size: string;
+  stock: number;
+  reservedStock: number;
+  availableStock: number;
+  updatedAt: string;
+}
+
+export interface InventoryLogItem {
+  _id: string;
+  productId: {
+    _id: string;
+    name: string;
+    sku: string;
+    brand: string;
+    images: string[];
+  };
+  branchId: {
+    _id: string;
+    name: string;
+    address: string;
+  };
+  color: string;
+  size: string;
+  previousStock: number;
+  change: number;
+  newStock: number;
+  reason: string;
+  referenceId?: string;
+  createdBy: {
+    _id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  createdAt: string;
+}
+
+export interface AdminCustomer extends User {
+  ordersCount: number;
+  totalSpent: number;
+  lastOrderDate?: string | null;
+}
+
+export interface DiscountCampaign {
+  _id: string;
+  title: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  productIds: Array<{ _id: string; name: string; sku: string; price: number; images: string[] }>;
+  categoryIds: Array<{ _id: string; name: string; slug: string }>;
+  branchId?: { _id: string; name: string } | string | null;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  computedStatus?: 'Active' | 'Scheduled' | 'Expired' | 'Inactive';
+  createdAt: string;
+}
+
+export interface StoreSettings {
+  _id?: string;
+  storeName: string;
+  logo: string;
+  phone: string;
+  email: string;
+  address: string;
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  updatedAt?: string;
+}
+
+export interface OverviewKPIs {
+  totalProducts: number;
+  totalOrders: number;
+  todayOrders: number;
+  totalCustomers: number;
+  todaySales: number;
+  monthlySales: number;
+  totalRevenue: number;
+  totalDiscountsGiven: number;
+  lowStockCount: number;
+  lowStockItems: InventoryItem[];
+}
+
+export interface SalesSeriesPoint {
+  date?: string;
+  week?: string;
+  month?: string;
+  label: string;
+  orders: number;
+  revenue: number;
+  discounts: number;
+}
+
+export interface BranchComparisonRow {
+  branchId: string;
+  branchName: string;
+  shortName: string;
+  ordersCount: number;
+  deliveredCount: number;
+  revenue: number;
+  discounts: number;
+  avgOrderValue: number;
+  totalStock: number;
+  reservedStock: number;
+  availableStock: number;
+}
+
+export interface ProductAnalyticsMetric {
+  productId: string;
+  name: string;
+  sku: string;
+  brand: string;
+  price: number;
+  categoryId: string;
+  categoryName: string;
+  image: string;
+  unitsSold: number;
+  revenue: number;
+}
+
+export interface CategorySalesBreakdown {
+  categoryName: string;
+  unitsSold: number;
+  revenue: number;
+  productCount: number;
+}
+
+export interface ProductAnalyticsResponse {
+  success: boolean;
+  topProducts: ProductAnalyticsMetric[];
+  leastProducts: ProductAnalyticsMetric[];
+  categoryBreakdown: CategorySalesBreakdown[];
+  revenueSummary: {
+    grossSubtotal: number;
+    totalDiscounts: number;
+    deliveryRevenue: number;
+    netRevenue: number;
+  };
+}
+

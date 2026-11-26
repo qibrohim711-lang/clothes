@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Heart, ShoppingBag, Menu, User as UserIcon, ChevronDown, LogOut, CheckCircle, Package } from 'lucide-react';
+import { Search, Heart, ShoppingBag, Menu, User as UserIcon, ChevronDown, LogOut, CheckCircle, Package, Shield } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
@@ -278,6 +278,16 @@ export const Header: React.FC = () => {
                       </div>
 
                       <div className="py-1">
+                        {user.role !== 'customer' && (
+                          <Link
+                            to={user.role === 'warehouse_manager' ? '/admin/inventory' : '/admin'}
+                            onClick={() => setIsUserDropdownOpen(false)}
+                            className="flex items-center gap-2 px-4 py-2 bg-[#111111] text-[#C5A46D] hover:bg-black font-semibold transition-colors"
+                          >
+                            <Shield className="w-3.5 h-3.5" />
+                            <span>Admin Console</span>
+                          </Link>
+                        )}
                         <Link
                           to="/profile"
                           onClick={() => setIsUserDropdownOpen(false)}

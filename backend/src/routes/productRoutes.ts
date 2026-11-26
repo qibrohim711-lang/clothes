@@ -19,9 +19,9 @@ router.get('/:idOrSlug', getProductByIdOrSlug);
 // Customer review route
 router.post('/:id/reviews', protect, createProductReview);
 
-// Admin / Warehouse routes
-router.post('/', protect, authorizeRoles('super_admin', 'warehouse_manager'), createProduct);
-router.put('/:id', protect, authorizeRoles('super_admin', 'warehouse_manager'), updateProduct);
-router.delete('/:id', protect, authorizeRoles('super_admin'), deleteProduct);
+// Admin routes (TZ 4: super_admin & branch_admin manage products; warehouse_manager restricted to inventory)
+router.post('/', protect, authorizeRoles('super_admin', 'branch_admin'), createProduct);
+router.put('/:id', protect, authorizeRoles('super_admin', 'branch_admin'), updateProduct);
+router.delete('/:id', protect, authorizeRoles('super_admin', 'branch_admin'), deleteProduct);
 
 export default router;

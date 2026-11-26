@@ -5,7 +5,9 @@ import { AuthRequest } from '../middleware/authMiddleware';
 
 export const getCategories = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const categories = await Category.find({ isActive: true }).lean();
+    const includeInactive = req.query.includeInactive === 'true';
+    const filter: any = includeInactive ? {} : { isActive: true };
+    const categories = await Category.find(filter).lean();
 
     // Add product counts for each category
     const categoriesWithCount = await Promise.all(

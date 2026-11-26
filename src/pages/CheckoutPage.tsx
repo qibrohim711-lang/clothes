@@ -18,7 +18,7 @@ import {
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { branchesAPI, ordersAPI } from '../services/api';
+import { branchesAPI, ordersAPI, settingsAPI } from '../services/api';
 import { Branch, Order } from '../types';
 import { mockBranches } from '../data/mockData';
 import { formatCurrency } from '../utils/formatters';
@@ -31,6 +31,7 @@ export const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
 
   const [branches, setBranches] = useState<Branch[]>(mockBranches);
+  const [deliveryConfig, setDeliveryConfig] = useState({ fee: 15, freeThreshold: 200 });
   const [deliveryMethod, setDeliveryMethod] = useState<'courier' | 'pickup'>('courier');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'cod'>('cod');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,6 +68,20 @@ export const CheckoutPage: React.FC = () => {
       .catch((err) => {
         console.warn('Could not fetch branches from API:', err);
       });
+
+    settingsAPI
+      .get()
+      .then((res) => {
+        if (isMounted && res.settings) {
+          setDeliveryConfig({
+            fee: res.settings.deliveryFee ?? 15,
+            freeThreshold: res.settings.freeDeliveryThreshold ?? 200,
+          });
+        }
+      })
+      .catch(() => {
+        // Fallback to default delivery fee
+      });
     return () => {
       isMounted = false;
     };
@@ -87,6 +102,10 @@ export const CheckoutPage: React.FC = () => {
   }, [user]);
 
   const activeBranch = branches.find((b) => b._id === selectedBranchId) || branches[0];
+  const qualifiesForFreeCourier =
+    deliveryConfig.freeThreshold > 0 && summary.subtotal >= deliveryConfig.freeThreshold;
+  const computedDeliveryFee =
+    deliveryMethod === 'pickup' ? 0 : qualifiesForFreeCourier ? 0 : deliveryConfig.fee;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -645,11 +664,7 @@ export const CheckoutPage: React.FC = () => {
                   <div className="flex justify-between text-[#767676]">
                     <span>Delivery Dispatch</span>
                     <span className="font-semibold text-[#111111]">
-                      {deliveryMethod === 'pickup'
-                        ? 'FREE'
-                        : summary.hasFreeShipping
-                        ? 'FREE'
-                        : formatCurrency(15)}
+                      {computedDeliveryFee === 0 ? 'FREE' : formatCurrency(computedDeliveryFee)}
                     </span>
                   </div>
 
@@ -658,14 +673,7 @@ export const CheckoutPage: React.FC = () => {
                       Estimated Total
                     </span>
                     <span className="font-serif text-xl font-bold text-[#111111]">
-                      {formatCurrency(
-                        Math.max(
-                          0,
-                          summary.subtotal -
-                            summary.discount +
-                            (deliveryMethod === 'pickup' ? 0 : summary.hasFreeShipping ? 0 : 15)
-                        )
-                      )}
+                      {formatCurrency(Math.max(0, summary.subtotal - summary.discount + computedDeliveryFee))}
                     </span>
                   </div>
                 </div>

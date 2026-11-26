@@ -6,7 +6,9 @@ import { Product } from '../models/Product';
 import { Inventory } from '../models/Inventory';
 import { InventoryLog } from '../models/InventoryLog';
 import { Branch } from '../models/Branch';
+import { Settings } from '../models/Settings';
 import { AuthRequest } from '../middleware/authMiddleware';
+import { getActiveDiscounts, calculateEffectiveProductPrice } from '../utils/discountHelper';
 
 export const createOrderSchema = z.object({
   branchId: z.string().min(1, 'Branch ID is required'),
@@ -25,7 +27,9 @@ export const createOrderSchema = z.object({
   deliveryMethod: z.enum(['courier', 'pickup']).default('courier'),
   address: z.string().optional(),
   city: z.string().optional().default('Tashkent'),
-  paymentMethod: z.enum(['cash', 'cod', 'card', 'click', 'payme', 'Cash', 'COD']).default('cash'),
+  paymentMethod: z
+    .enum(['cash', 'cod', 'cash_on_delivery', 'card', 'click', 'payme', 'Cash', 'COD'])
+    .default('cash'),
   notes: z.string().optional(),
 });
 
@@ -33,7 +37,18 @@ export const updateStatusSchema = z.object({
   status: z.enum(['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled']),
 });
 
-// 1. Create Order with Zero-Trust Calculation & Atomic Reservation
+// Helper to verify branch ownership for branch_admin
+const checkBranchOwnership = (req: AuthRequest, orderBranchId: any): boolean => {
+  if (!req.user) return false;
+  if (req.user.role === 'super_admin') return true;
+  if (req.user.role === 'branch_admin') {
+    if (!req.user.branchId) return true;
+    return orderBranchId && orderBranchId.toString() === req.user.branchId.toString();
+  }
+  return false;
+};
+
+// 1. Create Order with Zero-Trust Calculation, Dynamic Discounts & Atomic Reservation
 export const createOrder = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
@@ -71,9 +86,17 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
       return;
     }
 
+    // Load active discounts & store settings in parallel
+    const [activeDiscounts, storeSettings] = await Promise.all([
+      getActiveDiscounts(branchId),
+      Settings.findOne().lean(),
+    ]);
+
     // Zero-Trust: Fetch each product and verify availability & unit price
     const orderItems: IOrderItem[] = [];
-    let subtotal = 0;
+    let originalSubtotal = 0;
+    let totalDiscountSaved = 0;
+    let effectiveSubtotal = 0;
 
     for (const item of items) {
       const product = await Product.findOne({ _id: item.productId, isActive: true });
@@ -97,14 +120,13 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
         return;
       }
 
-      // Calculate unit price strictly from database
-      const unitPrice =
-        product.discountPrice !== null && product.discountPrice !== undefined && product.discountPrice > 0
-          ? product.discountPrice
-          : product.price;
+      // Calculate effective unit price strictly from database + automated Discount rules (TZ 10.5)
+      const priceCalc = calculateEffectiveProductPrice(product, activeDiscounts);
+      const unitPrice = priceCalc.effectivePrice;
 
-      const itemTotal = unitPrice * item.quantity;
-      subtotal += itemTotal;
+      originalSubtotal += priceCalc.originalPrice * item.quantity;
+      totalDiscountSaved += priceCalc.discountAmount * item.quantity;
+      effectiveSubtotal += unitPrice * item.quantity;
 
       orderItems.push({
         productId: product._id as any,
@@ -176,21 +198,32 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
       });
     }
 
-    // Delivery fee: $15 for courier delivery, $0 for store pickup
-    const deliveryPrice = deliveryMethod === 'courier' ? 15 : 0;
-    const totalPrice = subtotal + deliveryPrice;
+    // Delivery fee from Settings singleton (free if subtotal >= freeDeliveryThreshold or pickup)
+    const configuredFee = storeSettings?.deliveryFee ?? 15;
+    const freeThreshold = storeSettings?.freeDeliveryThreshold ?? 200;
+    const deliveryPrice =
+      deliveryMethod === 'pickup'
+        ? 0
+        : freeThreshold > 0 && effectiveSubtotal >= freeThreshold
+        ? 0
+        : configuredFee;
+
+    const totalPrice = Math.round((effectiveSubtotal + deliveryPrice) * 100) / 100;
 
     // Generate unique orderNumber: ORD-2026-XXXXXX
     const randomSuffix = Math.floor(100000 + Math.random() * 900000);
     const orderNumber = `ORD-${new Date().getFullYear()}-${randomSuffix}`;
+
+    const normalizedPayment =
+      paymentMethod.toLowerCase() === 'cash_on_delivery' ? 'cod' : paymentMethod.toLowerCase();
 
     const order = await Order.create({
       orderNumber,
       customerId: req.user._id,
       branchId,
       items: orderItems,
-      subtotal,
-      discount: 0,
+      subtotal: Math.round(originalSubtotal * 100) / 100,
+      discount: Math.round(totalDiscountSaved * 100) / 100,
       deliveryPrice,
       totalPrice,
       customerName,
@@ -199,7 +232,7 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
       deliveryType: deliveryMethod === 'courier' ? 'delivery' : 'pickup',
       address: deliveryMethod === 'courier' ? address : branch.address,
       city: city || 'Tashkent',
-      paymentMethod: paymentMethod.toLowerCase(),
+      paymentMethod: normalizedPayment as any,
       paymentStatus: 'Unpaid',
       orderStatus: 'Pending',
       notes: notes || '',
@@ -238,11 +271,19 @@ export const getMyOrders = async (req: AuthRequest, res: Response, next: NextFun
   }
 };
 
-// 3. Get Single Order Details with Ownership/Admin Verification
+// 3. Get Single Order Details with Ownership/Branch Verification
 export const getOrderById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
       res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+
+    if (req.user.role === 'warehouse_manager') {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: Warehouse managers cannot view customer orders',
+      });
       return;
     }
 
@@ -279,6 +320,15 @@ export const getOrderById = async (req: AuthRequest, res: Response, next: NextFu
         });
         return;
       }
+    } else if (req.user.role === 'branch_admin') {
+      const orderBranchId = (order.branchId as any)?._id || order.branchId;
+      if (!checkBranchOwnership(req, orderBranchId)) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: This order belongs to another branch',
+        });
+        return;
+      }
     }
 
     res.status(200).json({
@@ -298,6 +348,14 @@ export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFun
       return;
     }
 
+    if (req.user.role === 'warehouse_manager') {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: Warehouse managers cannot modify orders',
+      });
+      return;
+    }
+
     const { id } = req.params;
     const order = await Order.findById(id);
 
@@ -306,7 +364,6 @@ export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFun
       return;
     }
 
-    // Role-based cancellation permissions
     const normalizedStatus = order.orderStatus.toLowerCase();
 
     if (req.user.role === 'customer') {
@@ -323,7 +380,15 @@ export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFun
         return;
       }
     } else {
-      // Admins cannot cancel already delivered or cancelled orders
+      // Check branch ownership for branch_admin
+      if (!checkBranchOwnership(req, order.branchId)) {
+        res.status(403).json({
+          success: false,
+          message: 'Forbidden: You do not have permission to cancel orders from another branch',
+        });
+        return;
+      }
+
       if (normalizedStatus === 'delivered' || normalizedStatus === 'cancelled') {
         res.status(400).json({
           success: false,
@@ -377,6 +442,15 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
 
     if (!order) {
       res.status(404).json({ success: false, message: 'Order not found' });
+      return;
+    }
+
+    // Branch ownership check for branch_admin
+    if (!checkBranchOwnership(req, order.branchId)) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: You cannot modify orders belonging to another branch',
+      });
       return;
     }
 
@@ -462,7 +536,7 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
   }
 };
 
-// 6. Get All Orders (Admin with Branch Scoping)
+// 6. Get All Orders (Admin with Branch Scoping, Search & Date Filters)
 export const getAllOrders = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     if (!req.user) {
@@ -470,21 +544,36 @@ export const getAllOrders = async (req: AuthRequest, res: Response, next: NextFu
       return;
     }
 
-    const { status, search, page = 1, limit = 20 } = req.query;
+    const { orderStatus, status, branchId, search, startDate, endDate, page = 1, limit = 20 } = req.query;
     const query: any = {};
 
     // Branch scoping for branch_admin
     if (req.user.role === 'branch_admin' && req.user.branchId) {
       query.branchId = req.user.branchId;
+    } else if (branchId && typeof branchId === 'string' && mongoose.Types.ObjectId.isValid(branchId)) {
+      query.branchId = branchId;
     }
 
-    if (status) {
-      query.orderStatus = status;
+    const activeStatus = orderStatus || status;
+    if (activeStatus && typeof activeStatus === 'string' && activeStatus !== 'all') {
+      query.orderStatus = activeStatus;
     }
 
     if (search && typeof search === 'string' && search.trim() !== '') {
       const regex = new RegExp(search.trim(), 'i');
       query.$or = [{ orderNumber: regex }, { customerName: regex }, { phone: regex }];
+    }
+
+    if (startDate || endDate) {
+      query.createdAt = {};
+      if (startDate && typeof startDate === 'string') {
+        query.createdAt.$gte = new Date(startDate);
+      }
+      if (endDate && typeof endDate === 'string') {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        query.createdAt.$lte = end;
+      }
     }
 
     const pageNum = Math.max(1, Number(page));

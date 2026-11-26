@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Lock, Mail, Eye, EyeOff, Sparkles, Shield, Loader2 } from 'lucide-react';
+import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Lock, Mail, Eye, EyeOff, Sparkles, Shield, Building2, Warehouse, Loader2 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -14,8 +14,11 @@ export const LoginPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
 
-  const from = (location.state as any)?.from?.pathname || '/catalog';
+  const redirectParam = searchParams.get('redirect');
+  const fromState = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+  const customerTarget = redirectParam || fromState || '/catalog';
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,15 +33,23 @@ export const LoginPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await login(identifier, password);
+      const loggedInUser = await login(identifier, password);
       showToast({
         type: 'success',
         title: 'Welcome Back',
-        message: 'You have successfully signed in to STYLESTORE.',
+        message: `Signed in as ${loggedInUser.firstName} (${loggedInUser.role.replace('_', ' ')}).`,
       });
-      navigate(from, { replace: true });
-    } catch (error: any) {
-      const errorMsg = error.response?.data?.message || 'Invalid credentials. Please verify your details.';
+
+      if (loggedInUser.role === 'warehouse_manager') {
+        navigate('/admin/inventory', { replace: true });
+      } else if (loggedInUser.role === 'super_admin' || loggedInUser.role === 'branch_admin') {
+        navigate('/admin', { replace: true });
+      } else {
+        navigate(customerTarget, { replace: true });
+      }
+    } catch (error: unknown) {
+      const errObj = error as { response?: { data?: { message?: string } } };
+      const errorMsg = errObj.response?.data?.message || 'Invalid credentials. Please verify your details.';
       showToast({
         type: 'error',
         title: 'Authentication Failed',
@@ -49,14 +60,30 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleQuickDemo = (role: 'customer' | 'admin') => {
-    if (role === 'admin') {
+  const handleQuickDemo = (role: 'customer' | 'super_admin' | 'branch_admin' | 'warehouse_manager') => {
+    if (role === 'super_admin') {
       setIdentifier('admin@stylestore.uz');
       setPassword('Admin123!');
       showToast({
         type: 'info',
         title: 'Super Admin Credentials Loaded',
         message: 'admin@stylestore.uz / Admin123!',
+      });
+    } else if (role === 'branch_admin') {
+      setIdentifier('branch@stylestore.uz');
+      setPassword('Branch123!');
+      showToast({
+        type: 'info',
+        title: 'Branch Admin Credentials Loaded',
+        message: 'branch@stylestore.uz / Branch123!',
+      });
+    } else if (role === 'warehouse_manager') {
+      setIdentifier('warehouse@stylestore.uz');
+      setPassword('Warehouse123!');
+      showToast({
+        type: 'info',
+        title: 'Warehouse Manager Credentials Loaded',
+        message: 'warehouse@stylestore.uz / Warehouse123!',
       });
     } else {
       setIdentifier('user@stylestore.uz');
@@ -77,32 +104,53 @@ export const LoginPage: React.FC = () => {
             STYLESTORE
           </Link>
           <div className="text-[8px] tracking-[0.3em] text-[#C5A46D] uppercase font-bold mb-4">
-            CLIENT PORTAL
+            CLIENT & ENTERPRISE PORTAL
           </div>
           <h2 className="font-serif text-xl font-bold text-[#111111]">Sign In to Your Account</h2>
           <p className="text-xs text-[#767676] mt-1 font-light">
-            Manage your bespoke fittings, in-store reservations, and curated orders.
+            Access bespoke orders or enter the STYLESTORE retail management dashboard.
           </p>
         </div>
 
-        {/* Quick Demo Sign-Ins */}
+        {/* Quick Demo Sign-Ins for All 4 RBAC Roles */}
         <div className="mb-6 space-y-2">
-          <button
-            type="button"
-            onClick={() => handleQuickDemo('customer')}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-[#F8F8F8] hover:bg-[#E5E5E5] border border-[#E5E5E5] text-xs font-semibold text-[#111111] transition-colors"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#C5A46D]" />
-            <span>Load Demo Customer (Aziz)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleQuickDemo('admin')}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-[#111111] hover:bg-black text-white text-xs font-semibold transition-colors"
-          >
-            <Shield className="w-3.5 h-3.5 text-[#C5A46D]" />
-            <span>Load Super Admin (admin@stylestore.uz)</span>
-          </button>
+          <p className="text-[10px] uppercase tracking-widest font-bold text-[#767676] mb-1.5">
+            Quick Demo Accounts
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => handleQuickDemo('customer')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 bg-[#F8F8F8] hover:bg-[#E5E5E5] border border-[#E5E5E5] text-[11px] font-semibold text-[#111111] transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
+              <span>Customer</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickDemo('super_admin')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 bg-[#111111] hover:bg-black text-white text-[11px] font-semibold transition-colors"
+            >
+              <Shield className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
+              <span>Super Admin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickDemo('branch_admin')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 bg-[#F8F8F8] hover:bg-[#E5E5E5] border border-[#E5E5E5] text-[11px] font-semibold text-[#111111] transition-colors"
+            >
+              <Building2 className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
+              <span>Branch Admin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickDemo('warehouse_manager')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 bg-[#F8F8F8] hover:bg-[#E5E5E5] border border-[#E5E5E5] text-[11px] font-semibold text-[#111111] transition-colors"
+            >
+              <Warehouse className="w-3.5 h-3.5 text-[#C5A46D] shrink-0" />
+              <span>Warehouse Mgr</span>
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4 text-xs">
@@ -124,7 +172,7 @@ export const LoginPage: React.FC = () => {
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="font-semibold text-[#111111]">Password</label>
-              <span className="text-[#C5A46D] text-[11px]">User123! / Admin123!</span>
+              <span className="text-[#C5A46D] text-[10px]">User123! / Admin123! / Branch123!</span>
             </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#767676] absolute left-3 top-1/2 -translate-y-1/2" />

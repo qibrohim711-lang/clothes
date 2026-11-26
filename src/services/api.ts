@@ -1,15 +1,36 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { Product, Category, Branch, User, AuthResponse, Order } from '../types';
+import {
+  Product,
+  Category,
+  Branch,
+  BranchManagerSummary,
+  User,
+  AuthResponse,
+  Order,
+  OrderStatus,
+  InventoryItem,
+  InventoryLogItem,
+  AdminCustomer,
+  DiscountCampaign,
+  StoreSettings,
+  OverviewKPIs,
+  SalesSeriesPoint,
+  BranchComparisonRow,
+  ProductAnalyticsResponse,
+  GenderType,
+  SeasonType,
+  Variant,
+} from '../types';
 import { mockProducts, mockCategories, mockBranches } from '../data/mockData';
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_URL || 'http://localhost:5000/api';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 10000,
+  timeout: 12000,
 });
 
 // Request Interceptor: Attach Access Token
@@ -28,10 +49,10 @@ apiClient.interceptors.request.use(
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (value?: unknown) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: unknown) => void;
 }> = [];
 
-const processQueue = (error: any, token: string | null = null) => {
+const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue.forEach((promise) => {
     if (error) {
       promise.reject(error);
@@ -47,7 +68,7 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -102,7 +123,27 @@ apiClient.interceptors.response.use(
   }
 );
 
-// Typed API modules with automatic mock fallback if backend is offline
+export type QueryParams = Record<string, string | number | boolean | undefined>;
+
+export interface ProductCreatePayload {
+  name: string;
+  slug?: string;
+  description: string;
+  sku: string;
+  brand: string;
+  categoryId: string;
+  gender: GenderType;
+  season: SeasonType;
+  price: number;
+  discountPrice?: number | null;
+  images: string[];
+  variants: Variant[];
+  isNewArrival: boolean;
+  isBestSeller: boolean;
+  isActive?: boolean;
+  initialStock?: Array<{ branchId: string; color: string; size: string; stock: number }>;
+}
+
 export const authAPI = {
   login: async (identifier: string, password: string): Promise<AuthResponse> => {
     const response = await apiClient.post('/auth/login', { identifier, password });
@@ -136,7 +177,10 @@ export const authAPI = {
     return response.data;
   },
 
-  updatePassword: async (currentPassword: string, newPassword: string): Promise<{ success: boolean; message: string }> => {
+  updatePassword: async (
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> => {
     const response = await apiClient.put('/auth/password', { currentPassword, newPassword });
     return response.data;
   },
@@ -151,7 +195,9 @@ export const authAPI = {
 };
 
 export const productsAPI = {
-  getAll: async (params: Record<string, any> = {}): Promise<{
+  getAll: async (
+    params: QueryParams = {}
+  ): Promise<{
     products: Product[];
     total: number;
     totalPages: number;
@@ -167,14 +213,13 @@ export const productsAPI = {
       };
     } catch (err) {
       console.warn('[API] Products endpoint unavailable, using mock data fallback:', err);
-      // Client-side mock filter fallback
       let list = [...mockProducts];
       if (params.search) {
         const q = String(params.search).toLowerCase();
         list = list.filter((p) => p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q));
       }
       if (params.category) {
-        list = list.filter((p) => p.categoryId === params.category || p.slug.includes(params.category));
+        list = list.filter((p) => p.categoryId === params.category || p.slug.includes(String(params.category)));
       }
       if (params.gender) {
         list = list.filter((p) => p.gender === params.gender);
@@ -188,7 +233,7 @@ export const productsAPI = {
       return {
         products: list,
         total: list.length,
-        totalPages: Math.ceil(list.length / (params.limit || 12)),
+        totalPages: Math.ceil(list.length / (Number(params.limit) || 12)),
         currentPage: Number(params.page || 1),
       };
     }
@@ -211,29 +256,110 @@ export const productsAPI = {
       };
     }
   },
+
+  create: async (payload: ProductCreatePayload): Promise<{ success: boolean; message: string; product: Product }> => {
+    const response = await apiClient.post('/products', payload);
+    return response.data;
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<ProductCreatePayload>
+  ): Promise<{ success: boolean; message: string; product: Product }> => {
+    const response = await apiClient.put(`/products/${id}`, payload);
+    return response.data;
+  },
+
+  delete: async (id: string, hard = false): Promise<{ success: boolean; message: string }> => {
+    const response = await apiClient.delete(`/products/${id}${hard ? '?hard=true' : ''}`);
+    return response.data;
+  },
 };
 
 export const categoriesAPI = {
-  getAll: async (): Promise<Category[]> => {
+  getAll: async (includeInactive = false): Promise<Category[]> => {
     try {
-      const response = await apiClient.get('/categories');
+      const response = await apiClient.get('/categories', {
+        params: includeInactive ? { includeInactive: true } : undefined,
+      });
       return response.data.categories || response.data;
     } catch (err) {
       console.warn('[API] Categories endpoint unavailable, using mock fallback:', err);
       return mockCategories;
     }
   },
+
+  create: async (payload: {
+    name: string;
+    slug?: string;
+    image: string;
+  }): Promise<{ success: boolean; message: string; category: Category }> => {
+    const response = await apiClient.post('/categories', payload);
+    return response.data;
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<{ name: string; slug: string; image: string; isActive: boolean }>
+  ): Promise<{ success: boolean; message: string; category: Category }> => {
+    const response = await apiClient.put(`/categories/${id}`, payload);
+    return response.data;
+  },
+
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    const response = await apiClient.delete(`/categories/${id}`);
+    return response.data;
+  },
 };
 
 export const branchesAPI = {
-  getAll: async (): Promise<Branch[]> => {
+  getAll: async (includeInactive = false): Promise<Branch[]> => {
     try {
-      const response = await apiClient.get('/branches');
+      const response = await apiClient.get('/branches', {
+        params: includeInactive ? { includeInactive: true } : undefined,
+      });
       return response.data.branches || response.data;
     } catch (err) {
       console.warn('[API] Branches endpoint unavailable, using mock fallback:', err);
       return mockBranches;
     }
+  },
+
+  getStaffManagers: async (): Promise<{ success: boolean; staff: BranchManagerSummary[] }> => {
+    const response = await apiClient.get('/branches/staff/managers');
+    return response.data;
+  },
+
+  create: async (payload: {
+    name: string;
+    address: string;
+    phone: string;
+    workingHours: string;
+    managerId?: string | null;
+    isActive?: boolean;
+  }): Promise<{ success: boolean; message: string; branch: Branch }> => {
+    const response = await apiClient.post('/branches', payload);
+    return response.data;
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<{
+      name: string;
+      address: string;
+      phone: string;
+      workingHours: string;
+      managerId: string | null;
+      isActive: boolean;
+    }>
+  ): Promise<{ success: boolean; message: string; branch: Branch }> => {
+    const response = await apiClient.put(`/branches/${id}`, payload);
+    return response.data;
+  },
+
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    const response = await apiClient.delete(`/branches/${id}`);
+    return response.data;
   },
 };
 
@@ -258,8 +384,30 @@ export const ordersAPI = {
     return response.data;
   },
 
+  getAllAdmin: async (
+    params: QueryParams = {}
+  ): Promise<{
+    success: boolean;
+    count: number;
+    total: number;
+    totalPages: number;
+    currentPage: number;
+    orders: Order[];
+  }> => {
+    const response = await apiClient.get('/orders', { params });
+    return response.data;
+  },
+
   getById: async (id: string): Promise<{ success: boolean; order: Order }> => {
     const response = await apiClient.get(`/orders/${id}`);
+    return response.data;
+  },
+
+  updateStatus: async (
+    id: string,
+    status: OrderStatus
+  ): Promise<{ success: boolean; message: string; order: Order }> => {
+    const response = await apiClient.patch(`/orders/${id}/status`, { status });
     return response.data;
   },
 
@@ -269,12 +417,207 @@ export const ordersAPI = {
   },
 };
 
+export const inventoryAPI = {
+  getAll: async (
+    params: QueryParams = {}
+  ): Promise<{ success: boolean; count: number; inventory: InventoryItem[] }> => {
+    const response = await apiClient.get('/inventory', { params });
+    return response.data;
+  },
+
+  stockIn: async (payload: {
+    productId: string;
+    branchId: string;
+    color: string;
+    size: string;
+    quantity: number;
+    reason: string;
+  }): Promise<{ success: boolean; message: string; inventory: InventoryItem }> => {
+    const response = await apiClient.post('/inventory/stock-in', payload);
+    return response.data;
+  },
+
+  stockOut: async (payload: {
+    productId: string;
+    branchId: string;
+    color: string;
+    size: string;
+    quantity: number;
+    reason: string;
+  }): Promise<{ success: boolean; message: string; inventory: InventoryItem }> => {
+    const response = await apiClient.post('/inventory/stock-out', payload);
+    return response.data;
+  },
+
+  getLogs: async (
+    params: QueryParams = {}
+  ): Promise<{
+    success: boolean;
+    count: number;
+    total: number;
+    totalPages: number;
+    currentPage: number;
+    logs: InventoryLogItem[];
+  }> => {
+    const response = await apiClient.get('/inventory/logs', { params });
+    return response.data;
+  },
+};
+
+export const customersAPI = {
+  getAll: async (
+    params: QueryParams = {}
+  ): Promise<{
+    success: boolean;
+    count: number;
+    total: number;
+    totalPages: number;
+    currentPage: number;
+    customers: AdminCustomer[];
+  }> => {
+    const response = await apiClient.get('/customers', { params });
+    return response.data;
+  },
+
+  getById: async (
+    id: string
+  ): Promise<{ success: boolean; customer: AdminCustomer; orders: Order[] }> => {
+    const response = await apiClient.get(`/customers/${id}`);
+    return response.data;
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<{
+      firstName: string;
+      lastName: string;
+      phone: string;
+      address: string;
+      city: string;
+      isActive: boolean;
+    }>
+  ): Promise<{ success: boolean; message: string; customer: AdminCustomer }> => {
+    const response = await apiClient.put(`/customers/${id}`, payload);
+    return response.data;
+  },
+};
+
+export const discountsAPI = {
+  getAll: async (): Promise<{ success: boolean; count: number; discounts: DiscountCampaign[] }> => {
+    const response = await apiClient.get('/discounts');
+    return response.data;
+  },
+
+  create: async (payload: {
+    title: string;
+    type: 'percentage' | 'fixed';
+    value: number;
+    productIds: string[];
+    categoryIds?: string[];
+    branchId?: string | null;
+    startDate: string;
+    endDate: string;
+    isActive: boolean;
+  }): Promise<{ success: boolean; message: string; discount: DiscountCampaign }> => {
+    const response = await apiClient.post('/discounts', payload);
+    return response.data;
+  },
+
+  update: async (
+    id: string,
+    payload: Partial<{
+      title: string;
+      type: 'percentage' | 'fixed';
+      value: number;
+      productIds: string[];
+      categoryIds: string[];
+      startDate: string;
+      endDate: string;
+      isActive: boolean;
+    }>
+  ): Promise<{ success: boolean; message: string; discount: DiscountCampaign }> => {
+    const response = await apiClient.put(`/discounts/${id}`, payload);
+    return response.data;
+  },
+
+  delete: async (id: string): Promise<{ success: boolean; message: string }> => {
+    const response = await apiClient.delete(`/discounts/${id}`);
+    return response.data;
+  },
+};
+
+export const reportsAPI = {
+  getOverview: async (branchId?: string): Promise<{ success: boolean; overview: OverviewKPIs }> => {
+    const response = await apiClient.get('/reports/overview', {
+      params: branchId ? { branchId } : undefined,
+    });
+    return response.data;
+  },
+
+  getDaily: async (
+    days = 30,
+    branchId?: string
+  ): Promise<{ success: boolean; days: number; data: SalesSeriesPoint[] }> => {
+    const response = await apiClient.get('/reports/daily', {
+      params: { days, ...(branchId ? { branchId } : {}) },
+    });
+    return response.data;
+  },
+
+  getWeekly: async (
+    weeks = 12,
+    branchId?: string
+  ): Promise<{ success: boolean; weeks: number; data: SalesSeriesPoint[] }> => {
+    const response = await apiClient.get('/reports/weekly', {
+      params: { weeks, ...(branchId ? { branchId } : {}) },
+    });
+    return response.data;
+  },
+
+  getMonthly: async (branchId?: string): Promise<{ success: boolean; data: SalesSeriesPoint[] }> => {
+    const response = await apiClient.get('/reports/monthly', {
+      params: branchId ? { branchId } : undefined,
+    });
+    return response.data;
+  },
+
+  getBranches: async (): Promise<{ success: boolean; branches: BranchComparisonRow[] }> => {
+    const response = await apiClient.get('/reports/branches');
+    return response.data;
+  },
+
+  getProducts: async (branchId?: string): Promise<ProductAnalyticsResponse> => {
+    const response = await apiClient.get('/reports/products', {
+      params: branchId ? { branchId } : undefined,
+    });
+    return response.data;
+  },
+};
+
+export const settingsAPI = {
+  get: async (): Promise<{ success: boolean; settings: StoreSettings }> => {
+    const response = await apiClient.get('/settings');
+    return response.data;
+  },
+
+  update: async (payload: Partial<StoreSettings>): Promise<{ success: boolean; message: string; settings: StoreSettings }> => {
+    const response = await apiClient.put('/settings', payload);
+    return response.data;
+  },
+};
+
 export const reviewsAPI = {
   create: async (
     productId: string,
     rating: number,
     comment: string
-  ): Promise<{ success: boolean; message: string; review: any; productRating: number; productReviewCount: number }> => {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    review: { _id: string; rating: number; comment: string };
+    productRating: number;
+    productReviewCount: number;
+  }> => {
     const response = await apiClient.post(`/products/${productId}/reviews`, { rating, comment });
     return response.data;
   },

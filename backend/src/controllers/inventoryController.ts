@@ -26,8 +26,11 @@ export const getInventory = async (req: AuthRequest, res: Response, next: NextFu
     const { branchId, productId, lowStock } = req.query;
     const query: any = {};
 
-    // Branch scoping
-    if (req.user.role === 'branch_admin' && req.user.branchId) {
+    // Branch scoping for branch_admin & warehouse_manager
+    if (
+      (req.user.role === 'branch_admin' || req.user.role === 'warehouse_manager') &&
+      req.user.branchId
+    ) {
       query.branchId = req.user.branchId;
     } else if (branchId) {
       query.branchId = branchId;
@@ -71,6 +74,19 @@ export const stockIn = async (req: AuthRequest, res: Response, next: NextFunctio
     }
 
     const { productId, branchId, color, size, quantity, reason } = req.body;
+
+    // Enforce branch restriction for branch_admin & warehouse_manager
+    if (
+      (req.user.role === 'branch_admin' || req.user.role === 'warehouse_manager') &&
+      req.user.branchId &&
+      req.user.branchId.toString() !== branchId
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only adjust inventory for your assigned branch',
+      });
+      return;
+    }
 
     // Verify product & branch
     const [product, branch] = await Promise.all([
@@ -137,6 +153,19 @@ export const stockOut = async (req: AuthRequest, res: Response, next: NextFuncti
 
     const { productId, branchId, color, size, quantity, reason } = req.body;
 
+    // Enforce branch restriction for branch_admin & warehouse_manager
+    if (
+      (req.user.role === 'branch_admin' || req.user.role === 'warehouse_manager') &&
+      req.user.branchId &&
+      req.user.branchId.toString() !== branchId
+    ) {
+      res.status(403).json({
+        success: false,
+        message: 'Forbidden: You can only deduct inventory from your assigned branch',
+      });
+      return;
+    }
+
     const inventory = await Inventory.findOne({ productId, branchId, color, size });
 
     if (!inventory) {
@@ -194,7 +223,10 @@ export const getInventoryLogs = async (req: AuthRequest, res: Response, next: Ne
     const { branchId, productId, page = 1, limit = 20 } = req.query;
     const query: any = {};
 
-    if (req.user.role === 'branch_admin' && req.user.branchId) {
+    if (
+      (req.user.role === 'branch_admin' || req.user.role === 'warehouse_manager') &&
+      req.user.branchId
+    ) {
       query.branchId = req.user.branchId;
     } else if (branchId) {
       query.branchId = branchId;

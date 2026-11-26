@@ -9,6 +9,10 @@ import { Branch } from '../models/Branch';
 import { Product } from '../models/Product';
 import { Inventory } from '../models/Inventory';
 import { Review } from '../models/Review';
+import { Order } from '../models/Order';
+import { InventoryLog } from '../models/InventoryLog';
+import { Discount } from '../models/Discount';
+import { Settings } from '../models/Settings';
 
 export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
   try {
@@ -25,6 +29,10 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
       Product.deleteMany({}),
       Inventory.deleteMany({}),
       Review.deleteMany({}),
+      Order.deleteMany({}),
+      InventoryLog.deleteMany({}),
+      Discount.deleteMany({}),
+      Settings.deleteMany({}),
     ]);
 
     console.log('[SEEDER] Seeding Users...');
@@ -66,10 +74,36 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
       phone: '+998904445566',
       password: 'User123!',
       role: 'customer',
+      address: 'Amir Temur Avenue 108, Apt 14',
+      city: 'Tashkent',
       isActive: true,
     });
 
-    console.log(`[SEEDER] Seeded 4 Users (super_admin, branch_admin, warehouse_manager, customer).`);
+    const customer2 = await User.create({
+      firstName: 'Malika',
+      lastName: 'Tursunova',
+      email: 'malika@stylestore.uz',
+      phone: '+998905556677',
+      password: 'User123!',
+      role: 'customer',
+      address: 'Oybek Street 24, Apt 8',
+      city: 'Tashkent',
+      isActive: true,
+    });
+
+    const customer3 = await User.create({
+      firstName: 'Sardor',
+      lastName: 'Kamilov',
+      email: 'sardor@stylestore.uz',
+      phone: '+998906667788',
+      password: 'User123!',
+      role: 'customer',
+      address: 'Nukus Street 71',
+      city: 'Tashkent',
+      isActive: true,
+    });
+
+    console.log(`[SEEDER] Seeded 6 Users (super_admin, branch_admin, warehouse_manager, 3 customers).`);
 
     console.log('[SEEDER] Seeding Branches...');
     const branches = await Branch.insertMany([
@@ -98,6 +132,10 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
         isActive: true,
       },
     ]);
+
+    // Link branch_admin to Flagship branch
+    branchAdmin.branchId = branches[0]._id as any;
+    await branchAdmin.save();
 
     const branchMap = {
       b1: branches[0]._id,
@@ -737,6 +775,7 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
     ];
 
     let totalInventoryCount = 0;
+    const seededProducts: any[] = [];
     for (const item of rawProducts) {
       const categoryId = catMap[item.categorySlug] || catMap['accessories'];
 
@@ -759,6 +798,7 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
         isBestSeller: item.isBestSeller,
         isActive: true,
       });
+      seededProducts.push(product);
 
       // Insert Inventory records
       const inventoryDocs = item.inventory.map((inv) => ({
@@ -786,6 +826,265 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
 
     console.log(`[SEEDER] Seeded ${rawProducts.length} Products.`);
     console.log(`[SEEDER] Seeded ${totalInventoryCount} Inventory records across 3 branches.`);
+
+    // Seed Store Settings Singleton
+    await Settings.create({
+      storeName: 'STYLESTORE',
+      logo: '',
+      phone: '+998 71 200 11 22',
+      email: 'concierge@stylestore.uz',
+      address: 'Amir Temur Avenue 45, Tashkent, Uzbekistan',
+      deliveryFee: 15,
+      freeDeliveryThreshold: 200,
+    });
+    console.log('[SEEDER] Seeded Default Store Settings.');
+
+    // Seed Automated Discounts (Active, Scheduled, Expired)
+    const now = new Date();
+    const dayMs = 24 * 60 * 60 * 1000;
+    await Discount.insertMany([
+      {
+        title: 'Autumn Couture Showcase (-15%)',
+        type: 'percentage',
+        value: 15,
+        productIds: seededProducts.slice(0, 3).map((p) => p._id),
+        categoryIds: [],
+        branchId: null,
+        startDate: new Date(now.getTime() - 5 * dayMs),
+        endDate: new Date(now.getTime() + 14 * dayMs),
+        isActive: true,
+      },
+      {
+        title: 'Winter Capsule VIP Preview (-20%)',
+        type: 'percentage',
+        value: 20,
+        productIds: seededProducts.slice(3, 6).map((p) => p._id),
+        categoryIds: [],
+        branchId: null,
+        startDate: new Date(now.getTime() + 3 * dayMs),
+        endDate: new Date(now.getTime() + 25 * dayMs),
+        isActive: true,
+      },
+      {
+        title: 'Late Summer Private Archive (-$30)',
+        type: 'fixed',
+        value: 30,
+        productIds: seededProducts.slice(6, 8).map((p) => p._id),
+        categoryIds: [],
+        branchId: null,
+        startDate: new Date(now.getTime() - 30 * dayMs),
+        endDate: new Date(now.getTime() - 2 * dayMs),
+        isActive: true,
+      },
+    ]);
+    console.log('[SEEDER] Seeded 3 Automated Discount campaigns.');
+
+    // Seed Historical & Today Orders + InventoryLogs for Dashboard Charts & Analytics
+    if (seededProducts.length >= 6) {
+      const sampleOrdersData = [
+        {
+          daysAgo: 0,
+          cust: customer,
+          branch: branches[0],
+          prod: seededProducts[0],
+          qty: 1,
+          status: 'Pending',
+          paymentStatus: 'Unpaid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 0,
+          cust: customer2,
+          branch: branches[1],
+          prod: seededProducts[2],
+          qty: 2,
+          status: 'Confirmed',
+          paymentStatus: 'Unpaid',
+          deliveryMethod: 'pickup',
+        },
+        {
+          daysAgo: 1,
+          cust: customer3,
+          branch: branches[0],
+          prod: seededProducts[1],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 2,
+          cust: customer,
+          branch: branches[2],
+          prod: seededProducts[3],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 3,
+          cust: customer2,
+          branch: branches[0],
+          prod: seededProducts[4],
+          qty: 2,
+          status: 'Shipped',
+          paymentStatus: 'Unpaid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 5,
+          cust: customer3,
+          branch: branches[1],
+          prod: seededProducts[5],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'pickup',
+        },
+        {
+          daysAgo: 7,
+          cust: customer,
+          branch: branches[0],
+          prod: seededProducts[6],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 10,
+          cust: customer2,
+          branch: branches[2],
+          prod: seededProducts[0],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 14,
+          cust: customer3,
+          branch: branches[0],
+          prod: seededProducts[7] || seededProducts[1],
+          qty: 2,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 18,
+          cust: customer,
+          branch: branches[1],
+          prod: seededProducts[8] || seededProducts[2],
+          qty: 1,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'pickup',
+        },
+        {
+          daysAgo: 22,
+          cust: customer2,
+          branch: branches[0],
+          prod: seededProducts[9] || seededProducts[3],
+          qty: 1,
+          status: 'Cancelled',
+          paymentStatus: 'Unpaid',
+          deliveryMethod: 'courier',
+        },
+        {
+          daysAgo: 26,
+          cust: customer3,
+          branch: branches[2],
+          prod: seededProducts[10] || seededProducts[4],
+          qty: 2,
+          status: 'Delivered',
+          paymentStatus: 'Paid',
+          deliveryMethod: 'courier',
+        },
+      ];
+
+      for (let idx = 0; idx < sampleOrdersData.length; idx++) {
+        const entry = sampleOrdersData[idx];
+        const variant = entry.prod.variants[0] || { color: 'Black', size: 'M' };
+        const unitPrice = entry.prod.discountPrice || entry.prod.price;
+        const subtotal = entry.prod.price * entry.qty;
+        const discountAmt = entry.prod.discountPrice ? (entry.prod.price - entry.prod.discountPrice) * entry.qty : 0;
+        const deliveryFee = entry.deliveryMethod === 'courier' && unitPrice * entry.qty < 200 ? 15 : 0;
+        const total = unitPrice * entry.qty + deliveryFee;
+        const createdAt = new Date(now.getTime() - entry.daysAgo * dayMs - idx * 3600000);
+        const orderNumber = `ORD-2026-${String(100400 + idx)}`;
+
+        await Order.collection.insertOne({
+          orderNumber,
+          customerId: entry.cust._id,
+          branchId: entry.branch._id,
+          items: [
+            {
+              productId: entry.prod._id,
+              productName: entry.prod.name,
+              image: entry.prod.images?.[0] || '',
+              color: variant.color,
+              size: variant.size,
+              quantity: entry.qty,
+              price: unitPrice,
+            },
+          ],
+          subtotal,
+          discount: Math.round(discountAmt * 100) / 100,
+          deliveryPrice: deliveryFee,
+          totalPrice: Math.round(total * 100) / 100,
+          customerName: `${entry.cust.firstName} ${entry.cust.lastName}`,
+          phone: entry.cust.phone,
+          address: entry.cust.address || 'Amir Temur Avenue 45',
+          city: 'Tashkent',
+          deliveryMethod: entry.deliveryMethod,
+          deliveryType: entry.deliveryMethod === 'courier' ? 'delivery' : 'pickup',
+          paymentMethod: idx % 2 === 0 ? 'cod' : 'cash',
+          paymentStatus: entry.paymentStatus,
+          orderStatus: entry.status,
+          notes: 'Seeded historical retail order',
+          createdAt,
+          updatedAt: createdAt,
+        });
+
+        // Reserve stock for Pending/Confirmed/Shipped orders & log Delivered stock deductions
+        if (['Pending', 'Confirmed', 'Processing', 'Shipped'].includes(entry.status)) {
+          await Inventory.findOneAndUpdate(
+            { productId: entry.prod._id, branchId: entry.branch._id },
+            { $inc: { reservedStock: entry.qty } }
+          );
+        } else if (entry.status === 'Delivered') {
+          await InventoryLog.create({
+            productId: entry.prod._id,
+            branchId: entry.branch._id,
+            color: variant.color,
+            size: variant.size,
+            previousStock: 10 + entry.qty,
+            change: -entry.qty,
+            newStock: 10,
+            reason: `Order Delivered #${orderNumber}`,
+            referenceId: orderNumber,
+            createdBy: superAdmin._id,
+            createdAt,
+          });
+        }
+      }
+
+      // Seed an inbound restock log entry
+      await InventoryLog.create({
+        productId: seededProducts[0]._id,
+        branchId: branches[0]._id,
+        color: seededProducts[0].variants[0]?.color || 'Black',
+        size: seededProducts[0].variants[0]?.size || 'M',
+        previousStock: 2,
+        change: 10,
+        newStock: 12,
+        reason: 'Seasonal Atelier Restock Shipment #401',
+        createdBy: warehouseManager._id,
+      });
+      console.log(`[SEEDER] Seeded ${sampleOrdersData.length} Orders and InventoryLogs.`);
+    }
 
     console.log('[SEEDER] Database seeding successfully completed! 🎉');
     if (exitOnComplete) {

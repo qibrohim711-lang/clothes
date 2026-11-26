@@ -10,6 +10,10 @@ import categoryRoutes from './routes/categoryRoutes';
 import branchRoutes from './routes/branchRoutes';
 import orderRoutes from './routes/orderRoutes';
 import inventoryRoutes from './routes/inventoryRoutes';
+import customerRoutes from './routes/customerRoutes';
+import discountRoutes from './routes/discountRoutes';
+import reportRoutes from './routes/reportRoutes';
+import settingsRoutes from './routes/settingsRoutes';
 import { Category } from './models/Category';
 import { seedDatabase } from './utils/seedData';
 
@@ -61,6 +65,10 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/inventory', inventoryRoutes);
+app.use('/api/customers', customerRoutes);
+app.use('/api/discounts', discountRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/settings', settingsRoutes);
 
 // Error handling middleware
 app.use(notFound);
