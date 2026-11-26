@@ -8,7 +8,7 @@ export interface IInventoryLog extends Document {
   previousStock: number;
   change: number;
   newStock: number;
-  reason: 'sale' | 'restock' | 'transfer_in' | 'transfer_out' | 'adjustment' | 'return';
+  reason: string;
   referenceId?: string; // Order ID or transfer ID
   createdBy: Types.ObjectId;
   createdAt: Date;
@@ -52,8 +52,8 @@ const inventoryLogSchema = new Schema<IInventoryLog>(
     },
     reason: {
       type: String,
-      enum: ['sale', 'restock', 'transfer_in', 'transfer_out', 'adjustment', 'return'],
       required: true,
+      trim: true,
     },
     referenceId: {
       type: String,

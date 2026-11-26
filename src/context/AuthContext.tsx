@@ -16,7 +16,14 @@ interface AuthContextType {
     password: string;
   }) => Promise<void>;
   logout: () => void;
-  updateProfile: (data: { firstName?: string; lastName?: string; phone?: string }) => Promise<void>;
+  updateProfile: (data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+  }) => Promise<void>;
+  updatePassword: (currentPassword: string, newPassword: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -107,12 +114,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('stylestore_refresh_token');
   };
 
-  const updateProfile = async (data: { firstName?: string; lastName?: string; phone?: string }) => {
+  const updateProfile = async (data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+  }) => {
     const res = await authAPI.updateProfile(data);
     if (res.success && res.user) {
       setUser(res.user);
       localStorage.setItem('stylestore_user', JSON.stringify(res.user));
     }
+  };
+
+  const updatePassword = async (currentPassword: string, newPassword: string) => {
+    await authAPI.updatePassword(currentPassword, newPassword);
   };
 
   return (
@@ -126,6 +143,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateProfile,
+        updatePassword,
       }}
     >
       {children}

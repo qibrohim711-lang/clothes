@@ -18,10 +18,13 @@ interface CartContextType {
   openCartDrawer: () => void;
   closeCartDrawer: () => void;
   toggleCartDrawer: () => void;
+  selectedBranchId: string;
+  setSelectedBranchId: (branchId: string) => void;
 }
 
 const CART_STORAGE_KEY = 'stylestore_cart_items_v2';
 const PROMO_STORAGE_KEY = 'stylestore_applied_promo_v2';
+const BRANCH_STORAGE_KEY = 'stylestore_selected_branch';
 const FREE_SHIPPING_THRESHOLD = 200;
 const STANDARD_SHIPPING_RATE = 15;
 const ESTIMATED_TAX_RATE = 0.08875;
@@ -50,6 +53,23 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+
+  const [selectedBranchId, setSelectedBranchIdState] = useState<string>(() => {
+    try {
+      return localStorage.getItem(BRANCH_STORAGE_KEY) || 'br_001';
+    } catch {
+      return 'br_001';
+    }
+  });
+
+  const setSelectedBranchId = useCallback((branchId: string) => {
+    setSelectedBranchIdState(branchId);
+    try {
+      localStorage.setItem(BRANCH_STORAGE_KEY, branchId);
+    } catch (err) {
+      console.error('Failed to save selected branch to localStorage', err);
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -247,6 +267,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         openCartDrawer,
         closeCartDrawer,
         toggleCartDrawer,
+        selectedBranchId,
+        setSelectedBranchId,
       }}
     >
       {children}

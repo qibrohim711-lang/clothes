@@ -21,6 +21,8 @@ export const updateProfileSchema = z.object({
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
   phone: z.string().min(7).optional(),
+  address: z.string().optional(),
+  city: z.string().optional(),
 });
 
 export const updatePasswordSchema = z.object({
@@ -72,6 +74,8 @@ export const register = async (req: Request, res: Response, next: NextFunction):
         lastName: user.lastName,
         email: user.email,
         phone: user.phone,
+        address: user.address,
+        city: user.city,
         role: user.role,
         branchId: user.branchId,
         isActive: user.isActive,
@@ -133,6 +137,8 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
         lastName: user.lastName,
         email: user.email,
         phone: user.phone,
+        address: user.address,
+        city: user.city,
         role: user.role,
         branchId: user.branchId,
         isActive: user.isActive,
@@ -199,6 +205,8 @@ export const getMe = async (req: AuthRequest, res: Response, next: NextFunction)
         lastName: req.user.lastName,
         email: req.user.email,
         phone: req.user.phone,
+        address: req.user.address,
+        city: req.user.city,
         role: req.user.role,
         branchId: req.user.branchId,
         isActive: req.user.isActive,
@@ -217,7 +225,7 @@ export const updateProfile = async (req: AuthRequest, res: Response, next: NextF
       return;
     }
 
-    const { firstName, lastName, phone } = req.body;
+    const { firstName, lastName, phone, address, city } = req.body;
     const user = await User.findById(req.user._id);
 
     if (!user) {
@@ -236,6 +244,8 @@ export const updateProfile = async (req: AuthRequest, res: Response, next: NextF
 
     if (firstName) user.firstName = firstName;
     if (lastName) user.lastName = lastName;
+    if (address !== undefined) user.address = address;
+    if (city !== undefined) user.city = city;
 
     await user.save();
 
@@ -248,6 +258,8 @@ export const updateProfile = async (req: AuthRequest, res: Response, next: NextF
         lastName: user.lastName,
         email: user.email,
         phone: user.phone,
+        address: user.address,
+        city: user.city,
         role: user.role,
         branchId: user.branchId,
         isActive: user.isActive,

@@ -14,7 +14,7 @@ import {
   Store,
 } from 'lucide-react';
 import { mockProducts, mockBranches } from '../data/mockData';
-import { productsAPI, branchesAPI } from '../services/api';
+import { productsAPI, branchesAPI, reviewsAPI } from '../services/api';
 import { Review, UserReviewSubmission, Product, Branch } from '../types';
 import {
   formatCurrency,
@@ -28,6 +28,7 @@ import {
 } from '../utils/formatters';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { ErrorState } from '../components/common/ErrorState';
@@ -40,6 +41,7 @@ export const ProductDetailsPage: React.FC = () => {
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { showToast } = useToast();
+  const { user, isAuthenticated } = useAuth();
 
   // Find product by slug or _id (initialize with mock if found, then fetch from API)
   const [product, setProduct] = useState<Product | null>(() => {
@@ -214,7 +216,7 @@ export const ProductDetailsPage: React.FC = () => {
     });
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReview.author.trim() || !newReview.comment.trim() || !newReview.title.trim()) {
       showToast({
@@ -225,32 +227,58 @@ export const ProductDetailsPage: React.FC = () => {
       return;
     }
 
-    const createdReview: Review = {
-      _id: `rev_usr_${Date.now()}`,
-      author: newReview.author.trim(),
-      rating: newReview.rating,
-      date: new Date().toISOString().split('T')[0],
-      title: newReview.title.trim(),
-      comment: newReview.comment.trim(),
-      verifiedPurchase: true,
-      fitFeedback: newReview.fitFeedback,
-    };
+    if (!isAuthenticated) {
+      showToast({
+        type: 'info',
+        title: 'Authentication Required',
+        message: 'Please sign in to publish a verified client review.',
+      });
+      return;
+    }
 
-    setReviewsList((prev) => [createdReview, ...prev]);
-    setIsReviewModalOpen(false);
-    setNewReview({
-      author: '',
-      rating: 5,
-      title: '',
-      comment: '',
-      fitFeedback: 'True to Size',
-    });
+    try {
+      if (product?._id) {
+        const res = await reviewsAPI.create(product._id, newReview.rating, newReview.comment.trim());
+        if (res.productRating) {
+          setProduct((prev) =>
+            prev ? { ...prev, rating: res.productRating, reviewCount: res.productReviewCount } : prev
+          );
+        }
+      }
 
-    showToast({
-      type: 'success',
-      title: 'Review Published',
-      message: 'Thank you for contributing your client review.',
-    });
+      const createdReview: Review = {
+        _id: `rev_usr_${Date.now()}`,
+        author: user ? `${user.firstName} ${user.lastName}`.trim() : newReview.author.trim(),
+        rating: newReview.rating,
+        date: new Date().toISOString().split('T')[0],
+        title: newReview.title.trim(),
+        comment: newReview.comment.trim(),
+        verifiedPurchase: true,
+        fitFeedback: newReview.fitFeedback,
+      };
+
+      setReviewsList((prev) => [createdReview, ...prev]);
+      setIsReviewModalOpen(false);
+      setNewReview({
+        author: '',
+        rating: 5,
+        title: '',
+        comment: '',
+        fitFeedback: 'True to Size',
+      });
+
+      showToast({
+        type: 'success',
+        title: 'Review Published',
+        message: 'Thank you for contributing your client review.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Submission Error',
+        message: err?.response?.data?.message || 'Could not publish review. Please try again.',
+      });
+    }
   };
 
   return (

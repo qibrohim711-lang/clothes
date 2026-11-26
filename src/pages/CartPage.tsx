@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Trash2, Heart, ArrowRight, ShieldCheck, ShoppingBag, Tag } from 'lucide-react';
+import { Trash2, Heart, ArrowRight, ShieldCheck, ShoppingBag, Tag, Store, MapPin } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useToast } from '../context/ToastContext';
-import { mockProducts } from '../data/mockData';
+import { mockProducts, mockBranches } from '../data/mockData';
+import { branchesAPI } from '../services/api';
+import { Branch } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { EmptyState } from '../components/common/EmptyState';
@@ -19,12 +21,29 @@ export const CartPage: React.FC = () => {
     removePromo,
     summary,
     totalItemCount,
+    selectedBranchId,
+    setSelectedBranchId,
   } = useCart();
   const { toggleFavorite } = useFavorites();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [promoInput, setPromoInput] = useState('');
+  const [branches, setBranches] = useState<Branch[]>(mockBranches);
+
+  useEffect(() => {
+    let isMounted = true;
+    branchesAPI.getAll().then((data) => {
+      if (isMounted && data && data.length > 0) {
+        setBranches(data);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const activeBranch = branches.find((b) => b._id === selectedBranchId) || branches[0];
 
   const progressPercent = Math.min(
     100,
@@ -296,10 +315,40 @@ export const CartPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* "Proceed to Checkout" button (links to placeholder /checkout route for Week 3) */}
+                {/* Fulfillment Boutique Selection */}
+                <div className="pt-3 border-t border-[#E5E5E5] space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#111111]">
+                    <span className="flex items-center gap-1.5">
+                      <Store className="w-3.5 h-3.5 text-[#C5A46D]" />
+                      <span>Fulfillment Salon</span>
+                    </span>
+                    <span className="text-[10px] text-[#767676] uppercase tracking-wider font-normal">
+                      Stock Origin
+                    </span>
+                  </div>
+                  <select
+                    value={selectedBranchId}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    className="w-full text-xs p-2 bg-[#F8F8F8] border border-[#E5E5E5] focus:border-[#111111] focus:ring-0 outline-hidden font-medium"
+                  >
+                    {branches.map((b) => (
+                      <option key={b._id} value={b._id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                  {activeBranch && (
+                    <p className="text-[10px] text-[#767676] flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-[#C5A46D] shrink-0" />
+                      <span className="truncate">{activeBranch.address}</span>
+                    </p>
+                  )}
+                </div>
+
+                {/* "Proceed to Checkout" button */}
                 <button
                   onClick={() => navigate('/checkout')}
-                  className="w-full py-4 bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2"
+                  className="w-full py-4 bg-[#111111] hover:bg-[#222222] text-white text-xs font-semibold tracking-wider uppercase transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Proceed to Checkout</span>
                   <ArrowRight className="w-4 h-4" />

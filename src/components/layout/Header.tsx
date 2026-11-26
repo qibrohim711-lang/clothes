@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Search, Heart, ShoppingBag, Menu, User as UserIcon, ChevronDown, LogOut, CheckCircle } from 'lucide-react';
+import { Search, Heart, ShoppingBag, Menu, User as UserIcon, ChevronDown, LogOut, CheckCircle, Package } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useAuth } from '../../context/AuthContext';
@@ -279,18 +279,35 @@ export const Header: React.FC = () => {
 
                       <div className="py-1">
                         <Link
-                          to="/catalog"
+                          to="/profile"
                           onClick={() => setIsUserDropdownOpen(false)}
-                          className="block px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
+                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
                         >
-                          Browse Collections
+                          <UserIcon className="w-3.5 h-3.5 text-[#C5A46D]" />
+                          <span>My Atelier Profile</span>
+                        </Link>
+                        <Link
+                          to="/orders"
+                          onClick={() => setIsUserDropdownOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
+                        >
+                          <Package className="w-3.5 h-3.5 text-[#C5A46D]" />
+                          <span>My Orders & Tracking</span>
                         </Link>
                         <Link
                           to="/favorites"
                           onClick={() => setIsUserDropdownOpen(false)}
-                          className="block px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
+                          className="flex items-center gap-2 px-4 py-2 hover:bg-[#F8F8F8] text-[#333333] hover:text-[#111111] transition-colors"
                         >
-                          My Curated Wishlist ({totalFavoritesCount})
+                          <Heart className="w-3.5 h-3.5 text-red-500" />
+                          <span>Curated Wishlist ({totalFavoritesCount})</span>
+                        </Link>
+                        <Link
+                          to="/catalog"
+                          onClick={() => setIsUserDropdownOpen(false)}
+                          className="block px-4 py-2 hover:bg-[#F8F8F8] text-[#767676] hover:text-[#111111] transition-colors text-[11px]"
+                        >
+                          Browse Collections
                         </Link>
                       </div>
 

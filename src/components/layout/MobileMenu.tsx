@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Heart, ShoppingBag, ChevronRight, User, Phone, Search } from 'lucide-react';
+import { X, Heart, ShoppingBag, ChevronRight, User, Phone, Search, Package, LogOut } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
+import { useAuth } from '../../context/AuthContext';
 import { mockCategories } from '../../data/mockData';
 import { categoriesAPI } from '../../services/api';
 import { Category } from '../../types';
@@ -16,6 +17,7 @@ interface MobileMenuProps {
 export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose, onOpenSearch }) => {
   const { totalItemCount } = useCart();
   const { totalFavoritesCount } = useFavorites();
+  const { user, isAuthenticated, logout } = useAuth();
   const [categories, setCategories] = useState<Category[]>(mockCategories);
 
   useEffect(() => {
@@ -166,14 +168,62 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({ isOpen, onClose, onOpenS
                 <span>Contact & Boutiques</span>
                 <ChevronRight className="w-4 h-4 text-[#767676]" />
               </Link>
-              <Link
-                to="/login"
-                onClick={onClose}
-                className="flex items-center justify-between px-3 py-2.5 text-sm text-[#333333] hover:bg-[#F8F8F8]"
-              >
-                <span>Client Account (Sign In)</span>
-                <User className="w-4 h-4 text-[#767676]" />
-              </Link>
+
+              {isAuthenticated && user ? (
+                <>
+                  <div className="pt-2 pb-1 border-t border-[#F0F0F0] mt-2">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-[#C5A46D] px-3">
+                      Client Portal ({user.firstName})
+                    </span>
+                  </div>
+                  <Link
+                    to="/profile"
+                    onClick={onClose}
+                    className="flex items-center justify-between px-3 py-2.5 text-sm text-[#111111] font-semibold hover:bg-[#F8F8F8]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <User className="w-4 h-4 text-[#C5A46D]" />
+                      <span>My Profile</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#767676]" />
+                  </Link>
+                  <Link
+                    to="/orders"
+                    onClick={onClose}
+                    className="flex items-center justify-between px-3 py-2.5 text-sm text-[#111111] font-semibold hover:bg-[#F8F8F8]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Package className="w-4 h-4 text-[#C5A46D]" />
+                      <span>My Orders</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#767676]" />
+                  </Link>
+                  <button
+                    onClick={() => {
+                      logout();
+                      onClose();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 text-sm text-red-600 hover:bg-red-50 text-left font-medium"
+                  >
+                    <span className="flex items-center gap-2">
+                      <LogOut className="w-4 h-4" />
+                      <span>Sign Out</span>
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={onClose}
+                  className="flex items-center justify-between px-3 py-2.5 text-sm text-[#333333] hover:bg-[#F8F8F8]"
+                >
+                  <span className="flex items-center gap-2">
+                    <User className="w-4 h-4 text-[#767676]" />
+                    <span>Client Account (Sign In)</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#767676]" />
+                </Link>
+              )}
             </div>
           </div>
 

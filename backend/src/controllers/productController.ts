@@ -359,3 +359,74 @@ export const deleteProduct = async (req: AuthRequest, res: Response, next: NextF
     next(error);
   }
 };
+
+export const createProductReview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ success: false, message: 'Authentication required' });
+      return;
+    }
+
+    const { id } = req.params;
+    const { rating, comment } = req.body;
+
+    const numRating = Number(rating);
+    if (!numRating || numRating < 1 || numRating > 5) {
+      res.status(400).json({ success: false, message: 'Rating must be between 1 and 5 stars' });
+      return;
+    }
+
+    if (!comment || typeof comment !== 'string' || comment.trim() === '') {
+      res.status(400).json({ success: false, message: 'Review comment cannot be empty' });
+      return;
+    }
+
+    let product = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      product = await Product.findById(id);
+    }
+    if (!product) {
+      product = await Product.findOne({ slug: id });
+    }
+
+    if (!product) {
+      res.status(404).json({ success: false, message: 'Product not found' });
+      return;
+    }
+
+    let review = await Review.findOne({ customerId: req.user._id, productId: product._id });
+    if (review) {
+      review.rating = numRating;
+      review.comment = comment.trim();
+      await review.save();
+    } else {
+      review = await Review.create({
+        customerId: req.user._id,
+        productId: product._id,
+        rating: numRating,
+        comment: comment.trim(),
+      });
+    }
+
+    // Recalculate average rating & reviewCount
+    const allReviews = await Review.find({ productId: product._id });
+    const totalRating = allReviews.reduce((sum, r) => sum + r.rating, 0);
+    const avgRating = totalRating / allReviews.length;
+
+    product.rating = Number(avgRating.toFixed(1));
+    product.reviewCount = allReviews.length;
+    await product.save();
+
+    await review.populate('customerId', 'firstName lastName');
+
+    res.status(201).json({
+      success: true,
+      message: 'Review submitted successfully',
+      review,
+      productRating: product.rating,
+      productReviewCount: product.reviewCount,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

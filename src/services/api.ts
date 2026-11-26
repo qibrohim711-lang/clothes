@@ -1,5 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { Product, Category, Branch, User, AuthResponse } from '../types';
+import { Product, Category, Branch, User, AuthResponse, Order } from '../types';
 import { mockProducts, mockCategories, mockBranches } from '../data/mockData';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:5000/api';
@@ -125,7 +125,13 @@ export const authAPI = {
     return response.data;
   },
 
-  updateProfile: async (data: { firstName?: string; lastName?: string; phone?: string }): Promise<{ success: boolean; user: User }> => {
+  updateProfile: async (data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+  }): Promise<{ success: boolean; user: User }> => {
     const response = await apiClient.put('/auth/profile', data);
     return response.data;
   },
@@ -228,5 +234,48 @@ export const branchesAPI = {
       console.warn('[API] Branches endpoint unavailable, using mock fallback:', err);
       return mockBranches;
     }
+  },
+};
+
+export const ordersAPI = {
+  create: async (orderData: {
+    branchId: string;
+    items: Array<{ productId: string; color: string; size: string; quantity: number }>;
+    customerName: string;
+    phone: string;
+    deliveryMethod: 'courier' | 'pickup';
+    address?: string;
+    city?: string;
+    paymentMethod: string;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; order: Order }> => {
+    const response = await apiClient.post('/orders', orderData);
+    return response.data;
+  },
+
+  getMyOrders: async (): Promise<{ success: boolean; count: number; orders: Order[] }> => {
+    const response = await apiClient.get('/orders/my');
+    return response.data;
+  },
+
+  getById: async (id: string): Promise<{ success: boolean; order: Order }> => {
+    const response = await apiClient.get(`/orders/${id}`);
+    return response.data;
+  },
+
+  cancel: async (id: string): Promise<{ success: boolean; message: string; order: Order }> => {
+    const response = await apiClient.patch(`/orders/${id}/cancel`);
+    return response.data;
+  },
+};
+
+export const reviewsAPI = {
+  create: async (
+    productId: string,
+    rating: number,
+    comment: string
+  ): Promise<{ success: boolean; message: string; review: any; productRating: number; productReviewCount: number }> => {
+    const response = await apiClient.post(`/products/${productId}/reviews`, { rating, comment });
+    return response.data;
   },
 };

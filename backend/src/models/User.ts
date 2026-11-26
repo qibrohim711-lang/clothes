@@ -9,6 +9,8 @@ export interface IUser extends Document {
   password?: string;
   role: 'customer' | 'super_admin' | 'branch_admin' | 'warehouse_manager';
   branchId?: mongoose.Types.ObjectId | null;
+  address?: string;
+  city?: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -59,6 +61,16 @@ const userSchema = new Schema<IUser>(
       ref: 'Branch',
       default: null,
     },
+    address: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    city: {
+      type: String,
+      trim: true,
+      default: 'Tashkent',
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -75,16 +87,20 @@ userSchema.pre('save', async function (next) {
   if (!this.isModified('password') || !this.password) {
     return next();
   }
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
+
+  try {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+    next();
+  } catch (error: any) {
+    next(error);
+  }
 });
 
-// Method to verify password
+// Compare password method
 userSchema.methods.comparePassword = async function (candidatePassword: string): Promise<boolean> {
   if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-export const User: Model<IUser> = mongoose.models.User || mongoose.model<IUser>('User', userSchema);
-export default User;
+export const User: Model<IUser> = mongoose.model<IUser>('User', userSchema);

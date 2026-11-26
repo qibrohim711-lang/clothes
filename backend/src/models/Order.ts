@@ -3,6 +3,7 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 export interface IOrderItem {
   productId: Types.ObjectId;
   productName: string;
+  image?: string;
   color: string;
   size: string;
   quantity: number;
@@ -22,10 +23,24 @@ export interface IOrder extends Document {
   phone: string;
   address?: string;
   city?: string;
-  deliveryType: 'pickup' | 'delivery';
-  paymentMethod: 'cash' | 'card' | 'click' | 'payme';
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
-  orderStatus: 'new' | 'confirmed' | 'processing' | 'ready_for_pickup' | 'delivering' | 'delivered' | 'cancelled';
+  deliveryMethod: 'courier' | 'pickup';
+  deliveryType: 'pickup' | 'delivery' | 'courier';
+  paymentMethod: 'cash' | 'cod' | 'card' | 'click' | 'payme';
+  paymentStatus: 'Pending' | 'Unpaid' | 'Paid' | 'pending' | 'paid' | 'failed' | 'refunded';
+  orderStatus:
+    | 'Pending'
+    | 'Confirmed'
+    | 'Processing'
+    | 'Shipped'
+    | 'Delivered'
+    | 'Cancelled'
+    | 'new'
+    | 'confirmed'
+    | 'processing'
+    | 'ready_for_pickup'
+    | 'delivering'
+    | 'delivered'
+    | 'cancelled';
   notes?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -41,6 +56,10 @@ const orderItemSchema = new Schema<IOrderItem>(
     productName: {
       type: String,
       required: true,
+    },
+    image: {
+      type: String,
+      default: '',
     },
     color: {
       type: String,
@@ -129,26 +148,45 @@ const orderSchema = new Schema<IOrder>(
       trim: true,
       default: 'Tashkent',
     },
+    deliveryMethod: {
+      type: String,
+      enum: ['pickup', 'courier', 'delivery'],
+      default: 'courier',
+    },
     deliveryType: {
       type: String,
-      enum: ['pickup', 'delivery'],
+      enum: ['pickup', 'delivery', 'courier'],
       default: 'delivery',
     },
     paymentMethod: {
       type: String,
-      enum: ['cash', 'card', 'click', 'payme'],
+      enum: ['cash', 'cod', 'card', 'click', 'payme', 'Cash', 'COD'],
       default: 'cash',
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed', 'refunded'],
-      default: 'pending',
+      enum: ['Pending', 'Unpaid', 'Paid', 'pending', 'paid', 'failed', 'refunded', 'unpaid'],
+      default: 'Unpaid',
       index: true,
     },
     orderStatus: {
       type: String,
-      enum: ['new', 'confirmed', 'processing', 'ready_for_pickup', 'delivering', 'delivered', 'cancelled'],
-      default: 'new',
+      enum: [
+        'Pending',
+        'Confirmed',
+        'Processing',
+        'Shipped',
+        'Delivered',
+        'Cancelled',
+        'new',
+        'confirmed',
+        'processing',
+        'ready_for_pickup',
+        'delivering',
+        'delivered',
+        'cancelled',
+      ],
+      default: 'Pending',
       index: true,
     },
     notes: {

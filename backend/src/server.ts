@@ -8,6 +8,8 @@ import authRoutes from './routes/authRoutes';
 import productRoutes from './routes/productRoutes';
 import categoryRoutes from './routes/categoryRoutes';
 import branchRoutes from './routes/branchRoutes';
+import orderRoutes from './routes/orderRoutes';
+import inventoryRoutes from './routes/inventoryRoutes';
 import { Category } from './models/Category';
 import { seedDatabase } from './utils/seedData';
 
@@ -57,6 +59,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/branches', branchRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/inventory', inventoryRoutes);
 
 // Error handling middleware
 app.use(notFound);

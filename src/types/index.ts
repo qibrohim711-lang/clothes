@@ -7,6 +7,8 @@ export interface User {
   lastName: string;
   email: string;
   phone?: string;
+  address?: string;
+  city?: string;
   role: UserRole;
   branchId?: string | null;
   isActive: boolean;
@@ -19,6 +21,55 @@ export interface AuthResponse {
   user: User;
   accessToken: string;
   refreshToken: string;
+}
+
+export type OrderStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Processing'
+  | 'Shipped'
+  | 'Delivered'
+  | 'Cancelled'
+  | 'new'
+  | 'confirmed'
+  | 'processing'
+  | 'ready_for_pickup'
+  | 'delivering'
+  | 'delivered'
+  | 'cancelled';
+
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  image?: string;
+  color: string;
+  size: string;
+  quantity: number;
+  price: number;
+}
+
+export interface Order {
+  _id: string;
+  orderNumber: string;
+  customerId: string | { _id: string; firstName: string; lastName: string; email: string; phone?: string };
+  branchId?: string | Branch;
+  items: OrderItem[];
+  subtotal: number;
+  discount: number;
+  deliveryPrice: number;
+  totalPrice: number;
+  customerName: string;
+  phone: string;
+  address?: string;
+  city?: string;
+  deliveryMethod?: 'courier' | 'pickup';
+  deliveryType: 'pickup' | 'delivery' | 'courier';
+  paymentMethod: string;
+  paymentStatus: string;
+  orderStatus: OrderStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // Strict TypeScript Database Models for STYLESTORE
