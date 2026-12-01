@@ -13,9 +13,9 @@ interface BreadcrumbsProps {
 export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items }) => {
   return (
     <nav aria-label="Breadcrumb" className="py-2">
-      <ol className="flex items-center flex-wrap gap-2 text-[10px] uppercase tracking-[0.18em] text-[#737373]">
+      <ol className="flex items-center flex-wrap gap-2 text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E]">
         <li>
-          <Link to="/" className="hover:text-[#0A0A0A] transition-colors">
+          <Link to="/" className="hover:text-[#0A0A0A] dark:hover:text-white transition-colors">
             Home
           </Link>
         </li>
@@ -24,17 +24,17 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items }) => {
           const isLast = index === items.length - 1;
           return (
             <li key={`${item.label}-${index}`} className="flex items-center gap-2">
-              <span className="text-[#E6E6E4]">/</span>
+              <span className="text-black/25 dark:text-white/25">/</span>
               {item.href && !isLast ? (
                 <Link
                   to={item.href}
-                  className="hover:text-[#0A0A0A] transition-colors whitespace-nowrap"
+                  className="hover:text-[#0A0A0A] dark:hover:text-white transition-colors whitespace-nowrap"
                 >
                   {item.label}
                 </Link>
               ) : (
                 <span
-                  className="text-[#0A0A0A] font-medium truncate max-w-[200px] sm:max-w-none"
+                  className="text-[#0A0A0A] dark:text-white font-semibold truncate max-w-[200px] sm:max-w-none"
                   aria-current={isLast ? 'page' : undefined}
                 >
                   {item.label}

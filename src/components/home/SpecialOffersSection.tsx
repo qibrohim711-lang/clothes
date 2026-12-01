@@ -4,7 +4,8 @@ import { ArrowRight } from 'lucide-react';
 import { productsAPI } from '../../services/api';
 import { ProductCard } from '../common/ProductCard';
 import { Product } from '../../types';
-import { TextReveal, EditorialLink, StaggerGrid, StaggerItem, FadeInUp } from '../common/MotionPrimitives';
+import { useLanguage } from '../../context/LanguageContext';
+import { MaskedReveal, EditorialLink, StaggerGrid, StaggerItem, FadeInUp } from '../common/EkonMotion';
 
 interface SectionProps {
   onQuickView?: (product: Product) => void;
@@ -12,6 +13,7 @@ interface SectionProps {
 
 export const SpecialOffersSection: React.FC<SectionProps> = ({ onQuickView }) => {
   const [products, setProducts] = useState<Product[]>([]);
+  const { t } = useLanguage();
 
   useEffect(() => {
     let isMounted = true;
@@ -31,31 +33,31 @@ export const SpecialOffersSection: React.FC<SectionProps> = ({ onQuickView }) =>
     .slice(0, 4);
 
   return (
-    <section className="py-20 md:py-28 bg-[#F4F4F2] border-b border-[#E6E6E4]">
+    <section className="py-20 md:py-28 bg-[#F2F2F0] dark:bg-[#111111]/60 text-[#0A0A0A] dark:text-[#FFFFFF] border-b border-black/[0.12] dark:border-white/[0.14] transition-colors duration-300">
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 space-y-16">
-        {/* Minimalist Campaign Banner */}
+        {/* Campaign Banner */}
         <FadeInUp>
-          <div className="bg-[#FFFFFF] border border-[#E6E6E4] p-8 sm:p-14 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+          <div className="rounded-2xl bg-[#FAFAFA] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] p-8 sm:p-14 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
             <div className="max-w-xl space-y-3">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[#991B1B] font-medium block">
-                Private Archive Sale
+              <span className="text-[11px] uppercase tracking-[0.18em] text-[#991B1B] dark:text-red-400 font-semibold block">
+                {t.sections.archiveSale}
               </span>
-              <TextReveal>
-                <h2 className="text-3xl sm:text-4xl font-light tracking-[-0.02em] text-[#0A0A0A]">
-                  Seasonal <span className="font-serif italic">Editions</span>
+              <MaskedReveal>
+                <h2 className="text-3xl sm:text-4xl font-bold uppercase tracking-[-0.03em]">
+                  {t.sections.seasonalEditions}
                 </h2>
-              </TextReveal>
-              <p className="text-xs sm:text-sm text-[#737373] font-light leading-relaxed">
-                Selected past-runway outerwear, tailoring, and leather goods with automated private pricing across all boutiques.
+              </MaskedReveal>
+              <p className="text-xs sm:text-sm text-[#6E6E6E] dark:text-[#8E8E8E] font-light leading-relaxed">
+                {t.sections.archiveDesc}
               </p>
             </div>
 
             <Link
               to="/catalog?sale=true"
-              className="inline-flex items-center gap-3 px-7 py-4 bg-[#0A0A0A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium hover:bg-[#1A1A1A] transition-colors self-start lg:self-auto"
+              className="inline-flex items-center gap-3 px-7 py-4 rounded-lg bg-[#0A0A0A] text-[#FFFFFF] dark:bg-[#FFFFFF] dark:text-[#050505] text-[11px] uppercase tracking-[0.18em] font-bold hover:opacity-85 transition-opacity self-start lg:self-auto"
             >
-              <span>Shop Archive Sale</span>
-              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.35} />
+              <span>{t.sections.shopArchiveSale}</span>
+              <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.6} />
             </Link>
           </div>
         </FadeInUp>
@@ -63,14 +65,14 @@ export const SpecialOffersSection: React.FC<SectionProps> = ({ onQuickView }) =>
         {discountedProducts.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-8">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-[#737373]">
-                Curated Markdowns
+              <span className="text-[11px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E]">
+                {t.sections.curatedMarkdowns}
               </span>
               <EditorialLink
                 to="/catalog?sale=true"
-                className="text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A]"
+                className="text-[11px] uppercase tracking-[0.18em] font-semibold"
               >
-                VIEW ALL
+                {t.sections.viewAll}
               </EditorialLink>
             </div>
 

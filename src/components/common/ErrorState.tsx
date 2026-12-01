@@ -17,18 +17,22 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <div className="flex flex-col items-center justify-center text-center py-20 px-4 max-w-lg mx-auto">
-      <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center text-red-600 mb-5 border border-red-100">
+      <div className="w-16 h-16 rounded-2xl bg-red-500/10 flex items-center justify-center text-red-500 mb-5 border border-red-500/20">
         <AlertTriangle className="w-8 h-8 stroke-[1.5]" />
       </div>
 
-      <h2 className="font-serif text-2xl font-medium text-stone-900 mb-2">{title}</h2>
-      <p className="text-stone-500 text-sm leading-relaxed mb-8">{message}</p>
+      <h2 className="text-2xl font-bold uppercase tracking-[-0.02em] text-[#0A0A0A] dark:text-white mb-2">
+        {title}
+      </h2>
+      <p className="text-[#6E6E6E] dark:text-[#8E8E8E] text-sm leading-relaxed mb-8 font-light">
+        {message}
+      </p>
 
       <div className="flex items-center gap-3">
         {onRetry && (
           <button
             onClick={onRetry}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-fashion-black text-white text-xs font-semibold tracking-wider uppercase hover:bg-stone-800 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#0A0A0A] text-white dark:bg-white dark:text-[#050505] text-xs font-bold tracking-wider uppercase hover:opacity-85 transition-opacity"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Try Again
@@ -37,7 +41,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         {showHomeLink && (
           <Link
             to="/"
-            className="inline-flex items-center px-5 py-2.5 rounded-xl border border-stone-200 text-stone-700 text-xs font-semibold tracking-wider uppercase hover:bg-stone-50 transition-colors"
+            className="inline-flex items-center px-6 py-3 rounded-lg border border-black/[0.15] dark:border-white/[0.18] text-xs font-semibold tracking-wider uppercase hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
           >
             Return to Atelier
           </Link>

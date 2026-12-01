@@ -1,19 +1,32 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>STYLESTORE | Editorial Fashion &amp; Architectural Tailoring</title>
-    <!-- Google Fonts: Plus Jakarta Sans & Cormorant Garamond -->
+    <title>STYLESTORE® | Curated Editorial Fashion House</title>
+    <!-- Google Fonts: Plus Jakarta Sans (300-700) & Cormorant Garamond -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('stylestore_theme');
+          var root = document.documentElement;
+          if (saved === 'light') {
+            root.classList.remove('dark');
+          } else {
+            root.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#FFFFFF] text-[#1A1A1A] font-sans antialiased selection:bg-[#0A0A0A] selection:text-[#FFFFFF]">
+  <body class="font-sans antialiased bg-[#FAFAFA] text-[#0A0A0A] dark:bg-[#050505] dark:text-[#FFFFFF] selection:bg-[#0A0A0A] selection:text-[#FFFFFF] dark:selection:bg-[#FFFFFF] dark:selection:text-[#050505]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

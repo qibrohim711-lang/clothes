@@ -39,10 +39,10 @@ export const Pagination: React.FC<PaginationProps> = ({
 
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-6">
-      <div className="text-[11px] uppercase tracking-[0.16em] text-[#737373] tabular-nums">
-        Showing <span className="text-[#0A0A0A] font-medium">{startItem}</span>–
-        <span className="text-[#0A0A0A] font-medium">{endItem}</span> of{' '}
-        <span className="text-[#0A0A0A] font-medium">{totalItems}</span> Pieces
+      <div className="text-[11px] uppercase tracking-[0.16em] text-[#6E6E6E] dark:text-[#8E8E8E] tabular-nums">
+        Showing <span className="text-[#0A0A0A] dark:text-white font-semibold">{startItem}</span>–
+        <span className="text-[#0A0A0A] dark:text-white font-semibold">{endItem}</span> of{' '}
+        <span className="text-[#0A0A0A] dark:text-white font-semibold">{totalItems}</span> Pieces
       </div>
 
       <nav aria-label="Pagination" className="flex items-center gap-1.5">
@@ -50,15 +50,15 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
           aria-label="Previous page"
-          className="w-9 h-9 border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] hover:border-[#0A0A0A] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          className="w-9 h-9 rounded-lg border border-black/[0.12] dark:border-white/[0.14] flex items-center justify-center hover:border-[#0A0A0A] dark:hover:border-white disabled:opacity-30 disabled:pointer-events-none transition-colors"
         >
-          <ChevronLeft className="w-4 h-4" strokeWidth={1.35} />
+          <ChevronLeft className="w-4 h-4" strokeWidth={1.45} />
         </button>
 
         {getPageNumbers().map((page, index) => {
           if (typeof page === 'string') {
             return (
-              <span key={`ellipsis-${index}`} className="px-2 py-1 text-[#737373] text-xs">
+              <span key={`ellipsis-${index}`} className="px-2 py-1 text-[#6E6E6E] dark:text-[#8E8E8E] text-xs">
                 …
               </span>
             );
@@ -70,10 +70,10 @@ export const Pagination: React.FC<PaginationProps> = ({
               key={page}
               onClick={() => onPageChange(page)}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-9 h-9 text-xs font-medium border transition-colors tabular-nums ${
+              className={`w-9 h-9 rounded-lg text-xs font-semibold border transition-colors tabular-nums ${
                 isActive
-                  ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A]'
-                  : 'bg-[#FFFFFF] text-[#0A0A0A] border-[#E6E6E4] hover:border-[#0A0A0A]'
+                  ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A] dark:bg-white dark:text-[#050505] dark:border-white'
+                  : 'bg-transparent border-black/[0.12] dark:border-white/[0.14] hover:border-[#0A0A0A] dark:hover:border-white'
               }`}
             >
               {page}
@@ -85,9 +85,9 @@ export const Pagination: React.FC<PaginationProps> = ({
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
           aria-label="Next page"
-          className="w-9 h-9 border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] hover:border-[#0A0A0A] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+          className="w-9 h-9 rounded-lg border border-black/[0.12] dark:border-white/[0.14] flex items-center justify-center hover:border-[#0A0A0A] dark:hover:border-white disabled:opacity-30 disabled:pointer-events-none transition-colors"
         >
-          <ChevronRight className="w-4 h-4" strokeWidth={1.35} />
+          <ChevronRight className="w-4 h-4" strokeWidth={1.45} />
         </button>
       </nav>
     </div>

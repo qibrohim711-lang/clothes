@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class',
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -12,27 +13,37 @@ export default {
           hover: '#1A1A1A',
         },
         secondary: '#FFFFFF',
-        canvas: '#FFFFFF',
-        surface: '#F4F4F2',
-        ink: '#0A0A0A',
-        body: '#1A1A1A',
-        muted: '#737373',
-        border: '#E6E6E4',
+        canvas: {
+          DEFAULT: '#FAFAFA',
+          dark: '#050505',
+        },
+        surface: {
+          DEFAULT: '#F2F2F0',
+          dark: '#111111',
+        },
+        ink: {
+          DEFAULT: '#0A0A0A',
+          dark: '#FFFFFF',
+        },
+        muted: {
+          DEFAULT: '#6E6E6E',
+          dark: '#8E8E8E',
+        },
         crimson: '#991B1B',
         accent: {
           DEFAULT: '#0A0A0A',
           hover: '#1A1A1A',
-          light: '#F4F4F2',
-          dark: '#0A0A0A',
+          light: '#F2F2F0',
+          dark: '#050505',
         },
         fashion: {
-          black: '#0A0A0A',
-          charcoal: '#1A1A1A',
-          stone: '#737373',
-          cream: '#F4F4F2',
-          sand: '#F4F4F2',
+          black: '#050505',
+          charcoal: '#111111',
+          stone: '#8E8E8E',
+          cream: '#F2F2F0',
+          sand: '#FAFAFA',
           accent: '#991B1B',
-          gold: '#0A0A0A',
+          gold: '#C5A46D',
         },
       },
       fontFamily: {

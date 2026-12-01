@@ -579,8 +579,8 @@ export const seedDatabase = async (exitOnComplete = true): Promise<void> => {
         price: 195,
         discountPrice: null,
         images: [
-          'https://images.unsplash.com/photo-1611591475850-84c4f9bc2985?auto=format&fit=crop&w=1200&q=85',
           'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=1200&q=85',
+          'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=85',
         ],
         variants: [
           { color: 'Yellow Gold', colorHex: '#FFD700', size: 'One Size', sku: 'ST-JWL-GLD-OS' },

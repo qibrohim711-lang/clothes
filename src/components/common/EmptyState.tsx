@@ -25,25 +25,29 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
 
   return (
     <div className="flex flex-col items-center justify-center text-center py-20 px-4 max-w-md mx-auto">
-      <div className="w-12 h-12 bg-[#F4F4F2] border border-[#E6E6E4] flex items-center justify-center text-[#0A0A0A] mb-6">
-        <Icon className="w-5 h-5 stroke-[1.35]" />
+      <div className="w-12 h-12 rounded-2xl bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] flex items-center justify-center text-[#0A0A0A] dark:text-white mb-6">
+        <Icon className="w-5 h-5 stroke-[1.4]" />
       </div>
 
-      <h3 className="text-xl font-light tracking-[-0.02em] text-[#0A0A0A] uppercase mb-2">{title}</h3>
-      <p className="text-[#737373] text-xs leading-relaxed font-light mb-8">{description}</p>
+      <h3 className="text-xl font-bold tracking-[-0.02em] text-[#0A0A0A] dark:text-white uppercase mb-2">
+        {title}
+      </h3>
+      <p className="text-[#6E6E6E] dark:text-[#8E8E8E] text-xs leading-relaxed font-light mb-8">
+        {description}
+      </p>
 
       {actionText &&
         (actionHref ? (
           <Link
             to={actionHref}
-            className="inline-flex items-center justify-center px-8 py-3.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium transition-colors"
+            className="inline-flex items-center justify-center px-8 py-3.5 rounded-lg bg-[#0A0A0A] text-[#FFFFFF] dark:bg-white dark:text-[#050505] text-[11px] uppercase tracking-[0.18em] font-bold hover:opacity-85 transition-opacity"
           >
             {actionText}
           </Link>
         ) : (
           <button
             onClick={handleAction}
-            className="inline-flex items-center justify-center px-8 py-3.5 bg-[#0A0A0A] hover:bg-[#1A1A1A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.18em] font-medium transition-colors"
+            className="inline-flex items-center justify-center px-8 py-3.5 rounded-lg bg-[#0A0A0A] text-[#FFFFFF] dark:bg-white dark:text-[#050505] text-[11px] uppercase tracking-[0.18em] font-bold hover:opacity-85 transition-opacity"
           >
             {actionText}
           </button>

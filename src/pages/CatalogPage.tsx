@@ -9,7 +9,7 @@ import { Breadcrumbs } from '../components/common/Breadcrumbs';
 import { Pagination } from '../components/common/Pagination';
 import { EmptyState } from '../components/common/EmptyState';
 import { SkeletonLoader } from '../components/common/SkeletonLoader';
-import { TextReveal, LUXURY_EASE } from '../components/common/MotionPrimitives';
+import { MaskedReveal, LUXURY_EASE } from '../components/common/EkonMotion';
 import { getProductTotalStock, getCategoryIdString } from '../utils/formatters';
 
 export const CatalogPage: React.FC = () => {
@@ -50,9 +50,26 @@ export const CatalogPage: React.FC = () => {
   const ITEMS_PER_PAGE = 12;
 
   useEffect(() => {
+    setSelectedCategory(searchParams.get('category') || '');
+    setSelectedGender(searchParams.get('gender') || '');
+    setSelectedSeason(searchParams.get('season') || '');
+    setSelectedBrand(searchParams.get('brand') || '');
+    setSortBy((searchParams.get('sort') as SortOption) || 'featured');
+    setSearchQuery(searchParams.get('q') || '');
+    setOnSaleOnly(searchParams.get('sale') === 'true');
+    setCurrentPage(1);
+  }, [searchParams]);
+
+  // Fetch products via Backend API whenever genderParam changes (?gender=Women / ?gender=Men)
+  useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
-    Promise.all([productsAPI.getAll({ limit: 150 }), categoriesAPI.getAll()])
+    const apiParams: Record<string, string | number> = { limit: 150 };
+    if (selectedGender && selectedGender !== 'All') {
+      apiParams.gender = selectedGender;
+    }
+
+    Promise.all([productsAPI.getAll(apiParams), categoriesAPI.getAll()])
       .then(([res, cats]) => {
         if (!isMounted) return;
         setAllProducts(res.products || []);
@@ -65,18 +82,7 @@ export const CatalogPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
-
-  useEffect(() => {
-    setSelectedCategory(searchParams.get('category') || '');
-    setSelectedGender(searchParams.get('gender') || '');
-    setSelectedSeason(searchParams.get('season') || '');
-    setSelectedBrand(searchParams.get('brand') || '');
-    setSortBy((searchParams.get('sort') as SortOption) || 'featured');
-    setSearchQuery(searchParams.get('q') || '');
-    setOnSaleOnly(searchParams.get('sale') === 'true');
-    setCurrentPage(1);
-  }, [searchParams]);
+  }, [selectedGender]);
 
   const allBrands = useMemo(() => Array.from(new Set(allProducts.map((p) => p.brand))).sort(), [allProducts]);
 
@@ -119,7 +125,7 @@ export const CatalogPage: React.FC = () => {
       }
 
       if (selectedGender && selectedGender !== 'All') {
-        if (product.gender.toLowerCase() !== selectedGender.toLowerCase() && product.gender !== 'Unisex') {
+        if (product.gender.toLowerCase() !== selectedGender.toLowerCase()) {
           return false;
         }
       }
@@ -215,6 +221,16 @@ export const CatalogPage: React.FC = () => {
     setCurrentPage(1);
   };
 
+  const updateGenderParam = (genderValue: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (genderValue) {
+      next.set('gender', genderValue);
+    } else {
+      next.delete('gender');
+    }
+    setSearchParams(next);
+  };
+
   const activeFilterCount =
     (selectedCategory ? 1 : 0) +
     (selectedGender ? 1 : 0) +
@@ -251,7 +267,7 @@ export const CatalogPage: React.FC = () => {
     : 'COLLECTION';
 
   return (
-    <div className="bg-[#FFFFFF] min-h-screen">
+    <div className="bg-[#FAFAFA] dark:bg-[#050505] text-[#0A0A0A] dark:text-white min-h-screen transition-colors duration-300">
       {/* Minimalist Editorial Header */}
       <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 pb-10">
         <Breadcrumbs
@@ -262,34 +278,36 @@ export const CatalogPage: React.FC = () => {
         />
 
         <div className="mt-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <TextReveal immediate>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-light tracking-[-0.03em] text-[#0A0A0A] uppercase">
+          <MaskedReveal immediate>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.03em] uppercase">
               {pageTitle}
             </h1>
-          </TextReveal>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-[#737373] tabular-nums">
+          </MaskedReveal>
+          <span className="text-[11px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] tabular-nums">
             {sortedProducts.length} {sortedProducts.length === 1 ? 'Piece' : 'Pieces'}
           </span>
         </div>
       </div>
 
-      {/* Sticky 1px-Bordered Filter & Sort Toolbar */}
-      <div className="sticky top-[61px] sm:top-[69px] z-30 bg-[#FFFFFF]/95 backdrop-blur-md border-y border-[#E6E6E4]">
+      {/* Sticky Liquid Glass Filter & Sort Toolbar */}
+      <div className="sticky top-[62px] sm:top-[66px] z-30 bg-white/70 dark:bg-[#0A0A0A]/70 backdrop-blur-xl saturate-150 border-y border-black/[0.12] dark:border-white/[0.14]">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4 sm:gap-6">
             <button
               onClick={() => setIsFilterDrawerOpen(true)}
-              className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] font-medium text-[#0A0A0A] hover:opacity-60 transition-opacity"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] text-[11px] uppercase tracking-[0.16em] font-semibold hover:opacity-80 transition-opacity"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.35} />
+              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.45} />
               <span>Filter +</span>
               {activeFilterCount > 0 && (
-                <span className="text-[10px] text-[#737373] tabular-nums">({activeFilterCount})</span>
+                <span className="text-[10px] text-[#6E6E6E] dark:text-[#8E8E8E] tabular-nums">
+                  ({activeFilterCount})
+                </span>
               )}
             </button>
 
-            <div className="hidden md:flex items-center border-b border-[#E6E6E4] focus-within:border-[#0A0A0A] pb-0.5 w-60">
-              <Search className="w-3.5 h-3.5 text-[#737373] mr-2" strokeWidth={1.35} />
+            <div className="hidden md:flex items-center rounded-lg border border-black/[0.12] dark:border-white/[0.14] bg-[#F2F2F0]/60 dark:bg-[#111111]/60 px-3 py-1.5 w-64">
+              <Search className="w-3.5 h-3.5 text-[#6E6E6E] dark:text-[#8E8E8E] mr-2" strokeWidth={1.45} />
               <input
                 type="text"
                 value={searchQuery}
@@ -298,23 +316,31 @@ export const CatalogPage: React.FC = () => {
                   setCurrentPage(1);
                 }}
                 placeholder="SEARCH IN COLLECTION"
-                className="w-full bg-transparent text-[10px] uppercase tracking-[0.16em] text-[#0A0A0A] placeholder:text-[#737373] focus:outline-none"
+                className="w-full bg-transparent text-[10px] uppercase tracking-[0.16em] placeholder:text-[#6E6E6E] dark:placeholder:text-[#8E8E8E] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-5">
             {/* Column Switcher on Desktop */}
-            <div className="hidden lg:flex items-center gap-3 text-[10px] uppercase tracking-[0.18em] text-[#737373]">
+            <div className="hidden lg:flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E]">
               <button
                 onClick={() => setGridColumns(3)}
-                className={gridColumns === 3 ? 'text-[#0A0A0A] font-semibold underline' : 'hover:text-[#0A0A0A]'}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  gridColumns === 3
+                    ? 'bg-[#0A0A0A] text-white dark:bg-white dark:text-[#050505] font-semibold'
+                    : 'hover:text-current'
+                }`}
               >
                 3 Col
               </button>
               <button
                 onClick={() => setGridColumns(4)}
-                className={gridColumns === 4 ? 'text-[#0A0A0A] font-semibold underline' : 'hover:text-[#0A0A0A]'}
+                className={`px-2.5 py-1 rounded-lg transition-colors ${
+                  gridColumns === 4
+                    ? 'bg-[#0A0A0A] text-white dark:bg-white dark:text-[#050505] font-semibold'
+                    : 'hover:text-current'
+                }`}
               >
                 4 Col
               </button>
@@ -322,13 +348,13 @@ export const CatalogPage: React.FC = () => {
 
             {/* Sort By Dropdown */}
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] hidden sm:inline">
-                Sort By:
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] hidden sm:inline">
+                Sort:
               </span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="bg-transparent text-[11px] uppercase tracking-[0.16em] font-medium text-[#0A0A0A] focus:outline-none cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] text-[11px] uppercase tracking-[0.14em] font-semibold focus:outline-none cursor-pointer"
               >
                 <option value="featured">Featured</option>
                 <option value="newest">Newest</option>
@@ -348,44 +374,44 @@ export const CatalogPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 mb-10 text-[10px] uppercase tracking-[0.16em]">
             {selectedGender && (
               <button
-                onClick={() => setSelectedGender('')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6E6E4] hover:border-[#0A0A0A]"
+                onClick={() => updateGenderParam('')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] hover:border-current transition-colors"
               >
                 <span>{selectedGender}</span>
-                <X className="w-3 h-3" strokeWidth={1.35} />
+                <X className="w-3 h-3" strokeWidth={1.45} />
               </button>
             )}
             {selectedCategory && (
               <button
                 onClick={() => setSelectedCategory('')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6E6E4] hover:border-[#0A0A0A]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] hover:border-current transition-colors"
               >
                 <span>{currentCategoryObj?.name || selectedCategory}</span>
-                <X className="w-3 h-3" strokeWidth={1.35} />
+                <X className="w-3 h-3" strokeWidth={1.45} />
               </button>
             )}
             {selectedSizes.map((s) => (
               <button
                 key={s}
                 onClick={() => toggleSize(s)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6E6E4] hover:border-[#0A0A0A]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F2F2F0] dark:bg-[#111111] border border-black/[0.12] dark:border-white/[0.14] hover:border-current transition-colors"
               >
                 <span>Size {s}</span>
-                <X className="w-3 h-3" strokeWidth={1.35} />
+                <X className="w-3 h-3" strokeWidth={1.45} />
               </button>
             ))}
             {onSaleOnly && (
               <button
                 onClick={() => setOnSaleOnly(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#991B1B] text-[#991B1B]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-500/50 text-red-500"
               >
                 <span>Archive Sale</span>
-                <X className="w-3 h-3" strokeWidth={1.35} />
+                <X className="w-3 h-3" strokeWidth={1.45} />
               </button>
             )}
             <button
               onClick={handleResetFilters}
-              className="px-3 py-1.5 text-[#737373] hover:text-[#0A0A0A] underline"
+              className="px-3 py-1.5 text-[#6E6E6E] dark:text-[#8E8E8E] hover:text-current underline"
             >
               Clear All
             </button>
@@ -427,7 +453,7 @@ export const CatalogPage: React.FC = () => {
         )}
 
         {totalPages > 1 && (
-          <div className="mt-16 pt-4 border-t border-[#E6E6E4]">
+          <div className="mt-16 pt-4 border-t border-black/[0.12] dark:border-white/[0.14]">
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}
@@ -451,33 +477,33 @@ export const CatalogPage: React.FC = () => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35, ease: LUXURY_EASE }}
             onClick={() => setIsFilterDrawerOpen(false)}
-            className="fixed inset-0 z-50 bg-[#0A0A0A]/45 backdrop-blur-xs flex justify-end"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex justify-end p-3"
           >
             <motion.aside
-              initial={{ x: '100%' }}
+              initial={{ x: '105%' }}
               animate={{ x: 0 }}
-              exit={{ x: '100%' }}
+              exit={{ x: '105%' }}
               transition={{ duration: 0.5, ease: LUXURY_EASE }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm bg-[#FFFFFF] border-l border-[#E6E6E4] h-full flex flex-col justify-between"
+              className="w-full max-w-sm rounded-2xl bg-[#FAFAFA] dark:bg-[#111111] text-[#0A0A0A] dark:text-white border border-black/[0.12] dark:border-white/[0.14] h-full flex flex-col justify-between overflow-hidden shadow-2xl"
             >
-              <div className="px-6 py-5 border-b border-[#E6E6E4] flex items-center justify-between">
-                <span className="text-[11px] uppercase tracking-[0.2em] font-medium text-[#0A0A0A]">
+              <div className="px-6 py-5 border-b border-black/[0.12] dark:border-white/[0.14] flex items-center justify-between">
+                <span className="text-[11px] uppercase tracking-[0.2em] font-semibold">
                   Refine Selection
                 </span>
                 <button
                   onClick={() => setIsFilterDrawerOpen(false)}
-                  className="p-1 text-[#0A0A0A] hover:opacity-60"
+                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10"
                   aria-label="Close filters"
                 >
-                  <X className="w-5 h-5" strokeWidth={1.35} />
+                  <X className="w-4 h-4" strokeWidth={1.45} />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8 text-xs">
                 {/* Department / Gender */}
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-3">
+                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-3">
                     Department
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -485,13 +511,13 @@ export const CatalogPage: React.FC = () => {
                       <button
                         key={g}
                         onClick={() => {
-                          setSelectedGender(selectedGender === g ? '' : g);
+                          updateGenderParam(selectedGender === g ? '' : g);
                           setCurrentPage(1);
                         }}
-                        className={`py-2.5 border text-[11px] uppercase tracking-[0.14em] transition-colors ${
+                        className={`py-2.5 rounded-lg border text-[11px] uppercase tracking-[0.14em] transition-colors ${
                           selectedGender === g
-                            ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A]'
-                            : 'border-[#E6E6E4] text-[#1A1A1A] hover:border-[#0A0A0A]'
+                            ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A] dark:bg-white dark:text-[#050505] dark:border-white font-semibold'
+                            : 'border-black/[0.12] dark:border-white/[0.14] hover:border-current'
                         }`}
                       >
                         {g}
@@ -502,7 +528,7 @@ export const CatalogPage: React.FC = () => {
 
                 {/* Categories */}
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-3">
+                  <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-3">
                     Category
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -515,10 +541,10 @@ export const CatalogPage: React.FC = () => {
                             setSelectedCategory(selectedCategory === cat.slug ? '' : cat.slug);
                             setCurrentPage(1);
                           }}
-                          className={`px-3 py-1.5 border text-[11px] uppercase tracking-[0.14em] transition-colors ${
+                          className={`px-3 py-1.5 rounded-lg border text-[11px] uppercase tracking-[0.14em] transition-colors ${
                             selectedCategory === cat.slug
-                              ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A]'
-                              : 'border-[#E6E6E4] text-[#1A1A1A] hover:border-[#0A0A0A]'
+                              ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A] dark:bg-white dark:text-[#050505] dark:border-white font-semibold'
+                              : 'border-black/[0.12] dark:border-white/[0.14] hover:border-current'
                           }`}
                         >
                           {cat.name}
@@ -530,7 +556,7 @@ export const CatalogPage: React.FC = () => {
                 {/* Sizes */}
                 {allAvailableSizes.length > 0 && (
                   <div>
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-3">
+                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-3">
                       Size
                     </span>
                     <div className="grid grid-cols-4 gap-2">
@@ -538,10 +564,10 @@ export const CatalogPage: React.FC = () => {
                         <button
                           key={size}
                           onClick={() => toggleSize(size)}
-                          className={`py-2.5 border text-[11px] font-medium transition-colors ${
+                          className={`py-2.5 rounded-lg border text-[11px] font-semibold transition-colors ${
                             selectedSizes.includes(size)
-                              ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A]'
-                              : 'border-[#E6E6E4] text-[#1A1A1A] hover:border-[#0A0A0A]'
+                              ? 'bg-[#0A0A0A] text-[#FFFFFF] border-[#0A0A0A] dark:bg-white dark:text-[#050505] dark:border-white'
+                              : 'border-black/[0.12] dark:border-white/[0.14] hover:border-current'
                           }`}
                         >
                           {size}
@@ -554,7 +580,7 @@ export const CatalogPage: React.FC = () => {
                 {/* Color Circles */}
                 {allAvailableColors.length > 0 && (
                   <div>
-                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-3">
+                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-3">
                       Palette
                     </span>
                     <div className="flex flex-wrap gap-3">
@@ -565,7 +591,9 @@ export const CatalogPage: React.FC = () => {
                             key={c.color}
                             onClick={() => toggleColor(c.color)}
                             className={`w-7 h-7 rounded-full border transition-all ${
-                              active ? 'ring-2 ring-offset-2 ring-[#0A0A0A] border-[#0A0A0A]' : 'border-[#E6E6E4]'
+                              active
+                                ? 'ring-2 ring-offset-2 ring-[#0A0A0A] dark:ring-white dark:ring-offset-[#111111]'
+                                : 'border-black/20 dark:border-white/25'
                             }`}
                             style={{ backgroundColor: c.colorHex }}
                             title={c.color}
@@ -579,7 +607,7 @@ export const CatalogPage: React.FC = () => {
                 {/* Season & Brand */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-2">
+                    <label className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-2">
                       Season
                     </label>
                     <select
@@ -588,7 +616,7 @@ export const CatalogPage: React.FC = () => {
                         setSelectedSeason(e.target.value);
                         setCurrentPage(1);
                       }}
-                      className="w-full p-2.5 border border-[#E6E6E4] bg-[#FFFFFF] text-[11px] focus:border-[#0A0A0A] outline-none"
+                      className="w-full p-2.5 rounded-lg border border-black/[0.12] dark:border-white/[0.14] bg-[#F2F2F0] dark:bg-[#050505] text-[11px] outline-none"
                     >
                       <option value="">All</option>
                       {seasonsList.map((s) => (
@@ -600,7 +628,7 @@ export const CatalogPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="text-[10px] uppercase tracking-[0.18em] text-[#737373] block mb-2">
+                    <label className="text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] block mb-2">
                       House / Brand
                     </label>
                     <select
@@ -609,7 +637,7 @@ export const CatalogPage: React.FC = () => {
                         setSelectedBrand(e.target.value);
                         setCurrentPage(1);
                       }}
-                      className="w-full p-2.5 border border-[#E6E6E4] bg-[#FFFFFF] text-[11px] focus:border-[#0A0A0A] outline-none"
+                      className="w-full p-2.5 rounded-lg border border-black/[0.12] dark:border-white/[0.14] bg-[#F2F2F0] dark:bg-[#050505] text-[11px] outline-none"
                     >
                       <option value="">All</option>
                       {allBrands.map((b) => (
@@ -623,9 +651,9 @@ export const CatalogPage: React.FC = () => {
 
                 {/* Price Range */}
                 <div>
-                  <div className="flex justify-between text-[10px] uppercase tracking-[0.18em] text-[#737373] mb-3">
+                  <div className="flex justify-between text-[10px] uppercase tracking-[0.18em] text-[#6E6E6E] dark:text-[#8E8E8E] mb-3">
                     <span>Max Price</span>
-                    <span className="text-[#0A0A0A] font-medium">${maxPrice}</span>
+                    <span className="text-[#0A0A0A] dark:text-white font-semibold">${maxPrice}</span>
                   </div>
                   <input
                     type="range"
@@ -637,16 +665,14 @@ export const CatalogPage: React.FC = () => {
                       setMaxPrice(Number(e.target.value));
                       setCurrentPage(1);
                     }}
-                    className="w-full accent-[#0A0A0A] cursor-pointer"
+                    className="w-full accent-[#0A0A0A] dark:accent-white cursor-pointer"
                   />
                 </div>
 
                 {/* Toggles */}
-                <div className="space-y-3 pt-2 border-t border-[#E6E6E4]">
+                <div className="space-y-3 pt-4 border-t border-black/[0.1] dark:border-white/[0.12]">
                   <label className="flex items-center justify-between cursor-pointer py-1">
-                    <span className="text-[11px] uppercase tracking-[0.14em] text-[#1A1A1A]">
-                      In Stock Only
-                    </span>
+                    <span className="text-[11px] uppercase tracking-[0.14em]">In Stock Only</span>
                     <input
                       type="checkbox"
                       checked={inStockOnly}
@@ -654,11 +680,11 @@ export const CatalogPage: React.FC = () => {
                         setInStockOnly(e.target.checked);
                         setCurrentPage(1);
                       }}
-                      className="accent-[#0A0A0A]"
+                      className="accent-[#0A0A0A] dark:accent-white"
                     />
                   </label>
                   <label className="flex items-center justify-between cursor-pointer py-1">
-                    <span className="text-[11px] uppercase tracking-[0.14em] text-[#991B1B]">
+                    <span className="text-[11px] uppercase tracking-[0.14em] text-[#991B1B] dark:text-red-400">
                       Archive Sale Pieces
                     </span>
                     <input
@@ -668,22 +694,22 @@ export const CatalogPage: React.FC = () => {
                         setOnSaleOnly(e.target.checked);
                         setCurrentPage(1);
                       }}
-                      className="accent-[#0A0A0A]"
+                      className="accent-[#0A0A0A] dark:accent-white"
                     />
                   </label>
                 </div>
               </div>
 
-              <div className="p-6 border-t border-[#E6E6E4] grid grid-cols-2 gap-3 bg-[#FFFFFF]">
+              <div className="p-6 border-t border-black/[0.12] dark:border-white/[0.14] grid grid-cols-2 gap-3 bg-[#F2F2F0] dark:bg-[#050505]">
                 <button
                   onClick={handleResetFilters}
-                  className="py-3.5 border border-[#E6E6E4] hover:border-[#0A0A0A] text-[11px] uppercase tracking-[0.16em] text-[#1A1A1A] transition-colors"
+                  className="py-3.5 rounded-lg border border-black/[0.15] dark:border-white/[0.2] hover:border-current text-[11px] uppercase tracking-[0.16em] font-semibold transition-colors"
                 >
                   Clear All
                 </button>
                 <button
                   onClick={() => setIsFilterDrawerOpen(false)}
-                  className="py-3.5 bg-[#0A0A0A] text-[#FFFFFF] text-[11px] uppercase tracking-[0.16em] font-medium hover:bg-[#1A1A1A] transition-colors"
+                  className="py-3.5 rounded-lg bg-[#0A0A0A] text-[#FFFFFF] dark:bg-white dark:text-[#050505] text-[11px] uppercase tracking-[0.16em] font-bold hover:opacity-85 transition-opacity"
                 >
                   View ({sortedProducts.length})
                 </button>

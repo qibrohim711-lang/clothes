@@ -9,25 +9,39 @@
   }
 
   body {
-    @apply antialiased text-[#1A1A1A] bg-[#FFFFFF];
+    @apply antialiased bg-[#FAFAFA] text-[#0A0A0A] dark:bg-[#050505] dark:text-[#FFFFFF] transition-colors duration-300;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
   ::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
-    background: #FFFFFF;
+    background: #FAFAFA;
+  }
+
+  html.dark ::-webkit-scrollbar-track {
+    background: #050505;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #E6E6E4;
+    background: #D4D4D2;
+    border-radius: 9999px;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #272727;
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
     background: #0A0A0A;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #FFFFFF;
   }
 }
 
@@ -41,7 +55,7 @@
   content: '';
   position: absolute;
   left: 0;
-  bottom: -2px;
+  bottom: -3px;
   width: 100%;
   height: 1px;
   background-color: currentColor;
@@ -54,4 +68,13 @@
 .editorial-underline.active::after {
   transform: scaleX(1);
   transform-origin: left;
+}
+
+/* Subtle horizontal scrollbar hide for editorial strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
