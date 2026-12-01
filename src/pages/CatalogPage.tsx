@@ -430,8 +430,7 @@ export const CatalogPage: React.FC = () => {
             />
           </div>
         ) : (
-          <motion.div
-            layout
+          <div
             className={`grid gap-x-6 gap-y-12 ${
               gridColumns === 3
                 ? 'grid-cols-2 lg:grid-cols-3'
@@ -440,7 +439,6 @@ export const CatalogPage: React.FC = () => {
           >
             {paginatedProducts.map((product) => (
               <motion.div
-                layout
                 key={product._id}
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -449,7 +447,7 @@ export const CatalogPage: React.FC = () => {
                 <ProductCard product={product} />
               </motion.div>
             ))}
-          </motion.div>
+          </div>
         )}
 
         {totalPages > 1 && (

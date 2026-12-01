@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
-import { useLocation, useOutlet } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { CartDrawer } from './CartDrawer';
@@ -8,7 +7,6 @@ import { BrandPreloader, PageTransition } from '../common/EkonMotion';
 
 export const MainLayout: React.FC = () => {
   const location = useLocation();
-  const currentOutlet = useOutlet();
   const isHomePage = location.pathname === '/';
 
   useEffect(() => {
@@ -21,11 +19,9 @@ export const MainLayout: React.FC = () => {
       <Header />
       <CartDrawer />
       <main className={`flex-1 flex flex-col ${isHomePage ? '' : 'pt-[72px] sm:pt-[76px]'}`}>
-        <AnimatePresence mode="wait">
-          <PageTransition key={location.pathname}>
-            {currentOutlet}
-          </PageTransition>
-        </AnimatePresence>
+        <PageTransition key={location.pathname}>
+          <Outlet />
+        </PageTransition>
       </main>
       <Footer />
     </div>
