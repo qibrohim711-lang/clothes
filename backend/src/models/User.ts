@@ -12,6 +12,7 @@ export interface IUser extends Document {
   address?: string;
   city?: string;
   isActive: boolean;
+  isEmailVerified: boolean;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -76,6 +77,7 @@ const userSchema = new Schema<IUser>(
       default: true,
       index: true,
     },
+    isEmailVerified: { type: Boolean, default: false, index: true },
   },
   {
     timestamps: true,
@@ -84,7 +86,7 @@ const userSchema = new Schema<IUser>(
 
 // Hash password before saving if modified
 userSchema.pre('save', async function (next) {
-  if (!this.isModified('password') || !this.password) {
+  if (!this.isModified('password') || !this.password || /^\$2[aby]\$\d{2}\$/.test(this.password)) {
     return next();
   }
 

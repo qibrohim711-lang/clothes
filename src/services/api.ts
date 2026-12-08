@@ -149,14 +149,18 @@ export const authAPI = {
     return response.data;
   },
 
-  register: async (userData: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    password: string;
-  }): Promise<AuthResponse> => {
-    const response = await apiClient.post('/auth/register', userData);
+  sendRegistrationOtp: async (userData: { firstName: string; lastName: string; email: string; phone: string; password: string }): Promise<{ success: boolean; message: string }> => {
+    const response = await apiClient.post('/auth/register/send-otp', userData);
+    return response.data;
+  },
+
+  verifyRegistrationOtp: async (email: string, code: string): Promise<AuthResponse> => {
+    const response = await apiClient.post('/auth/register/verify-otp', { email, code });
+    return response.data;
+  },
+
+  googleLogin: async (credential: string): Promise<AuthResponse> => {
+    const response = await apiClient.post('/auth/google', { credential });
     return response.data;
   },
 

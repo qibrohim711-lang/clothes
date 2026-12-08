@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User } from '../types';
+import { AuthResponse, User } from '../types';
 import { authAPI } from '../services/api';
 
 interface AuthContextType {
@@ -8,13 +8,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (identifier: string, password: string) => Promise<User>;
-  register: (data: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    password: string;
-  }) => Promise<void>;
+  acceptAuthResponse: (data: AuthResponse) => void;
   logout: () => void;
   updateProfile: (data: {
     firstName?: string;
@@ -85,25 +79,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (userData: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    password: string;
-  }) => {
-    setIsLoading(true);
-    try {
-      const data = await authAPI.register(userData);
-      setUser(data.user);
-      setAccessToken(data.accessToken);
-
-      localStorage.setItem('stylestore_user', JSON.stringify(data.user));
-      localStorage.setItem('stylestore_access_token', data.accessToken);
-      localStorage.setItem('stylestore_refresh_token', data.refreshToken);
-    } finally {
-      setIsLoading(false);
-    }
+  const acceptAuthResponse = (data: AuthResponse) => {
+    setUser(data.user);
+    setAccessToken(data.accessToken);
+    localStorage.setItem('stylestore_user', JSON.stringify(data.user));
+    localStorage.setItem('stylestore_access_token', data.accessToken);
+    localStorage.setItem('stylestore_refresh_token', data.refreshToken);
   };
 
   const logout = () => {
@@ -141,7 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthenticated: !!user && !!accessToken,
         login,
-        register,
+        acceptAuthResponse,
         logout,
         updateProfile,
         updatePassword,

@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import {
   register,
+  sendRegistrationOtp,
+  verifyRegistrationOtp,
+  googleLogin,
   login,
   refreshToken,
   getMe,
   updateProfile,
   updatePassword,
   logout,
-  registerSchema,
   loginSchema,
   updateProfileSchema,
   updatePasswordSchema,
@@ -17,7 +19,10 @@ import { validateRequest } from '../middleware/validateMiddleware';
 
 const router = Router();
 
-router.post('/register', validateRequest(registerSchema), register);
+router.post('/register', register);
+router.post('/register/send-otp', sendRegistrationOtp);
+router.post('/register/verify-otp', verifyRegistrationOtp);
+router.post('/google', googleLogin);
 router.post('/login', validateRequest(loginSchema), login);
 router.post('/refresh', refreshToken);
 router.post('/logout', logout);
