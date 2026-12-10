@@ -18,6 +18,7 @@ import reportRoutes from './routes/reportRoutes';
 import settingsRoutes from './routes/settingsRoutes';
 import { Category } from './models/Category';
 import { seedDatabase } from './utils/seedData';
+import { verifySmtpConnection } from './utils/emailService';
 
 dotenv.config();
 
@@ -83,6 +84,7 @@ const authLimiter = rateLimit({
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/google', authLimiter);
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -115,6 +117,7 @@ app.use(errorHandler);
 
 const startServer = async () => {
   try {
+    await verifySmtpConnection();
     await connectDB();
 
     const categoryCount = await Category.countDocuments();

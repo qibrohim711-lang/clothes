@@ -5,6 +5,7 @@ import {
   verifyRegistrationOtp,
   googleLogin,
   login,
+  verifyLoginOtp,
   refreshToken,
   getMe,
   updateProfile,
@@ -24,6 +25,7 @@ router.post('/register/send-otp', sendRegistrationOtp);
 router.post('/register/verify-otp', verifyRegistrationOtp);
 router.post('/google', googleLogin);
 router.post('/login', validateRequest(loginSchema), login);
+router.post('/login/verify-otp', verifyLoginOtp);
 router.post('/refresh', refreshToken);
 router.post('/logout', logout);
 

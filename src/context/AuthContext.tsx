@@ -7,7 +7,6 @@ interface AuthContextType {
   accessToken: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (identifier: string, password: string) => Promise<User>;
   acceptAuthResponse: (data: AuthResponse) => void;
   logout: () => void;
   updateProfile: (data: {
@@ -63,22 +62,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     verifySession();
   }, []);
 
-  const login = async (identifier: string, password: string): Promise<User> => {
-    setIsLoading(true);
-    try {
-      const data = await authAPI.login(identifier, password);
-      setUser(data.user);
-      setAccessToken(data.accessToken);
-
-      localStorage.setItem('stylestore_user', JSON.stringify(data.user));
-      localStorage.setItem('stylestore_access_token', data.accessToken);
-      localStorage.setItem('stylestore_refresh_token', data.refreshToken);
-      return data.user;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   const acceptAuthResponse = (data: AuthResponse) => {
     setUser(data.user);
     setAccessToken(data.accessToken);
@@ -121,7 +104,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accessToken,
         isLoading,
         isAuthenticated: !!user && !!accessToken,
-        login,
         acceptAuthResponse,
         logout,
         updateProfile,

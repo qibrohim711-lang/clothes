@@ -144,8 +144,13 @@ export interface ProductCreatePayload {
 }
 
 export const authAPI = {
-  login: async (identifier: string, password: string): Promise<AuthResponse> => {
+  login: async (identifier: string, password: string): Promise<{ success: boolean; message: string; email: string }> => {
     const response = await apiClient.post('/auth/login', { identifier, password });
+    return response.data;
+  },
+
+  verifyLoginOtp: async (email: string, code: string): Promise<AuthResponse> => {
+    const response = await apiClient.post('/auth/login/verify-otp', { email, code });
     return response.data;
   },
 
@@ -159,7 +164,7 @@ export const authAPI = {
     return response.data;
   },
 
-  googleLogin: async (credential: string): Promise<AuthResponse> => {
+  googleLogin: async (credential: string): Promise<{ success: boolean; message: string; email: string }> => {
     const response = await apiClient.post('/auth/google', { credential });
     return response.data;
   },

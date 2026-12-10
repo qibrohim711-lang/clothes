@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { User } from '../models/User';
+import { IUser, User } from '../models/User';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/generateTokens';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { OtpVerification } from '../models/OtpVerification';
@@ -16,6 +16,19 @@ const otpMatches = (code: string, digest: string) => {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 const googleClient = new OAuth2Client();
+
+const createLoginOtp = async (user: IUser): Promise<void> => {
+  const code = randomInt(100000, 1000000).toString();
+  await OtpVerification.findOneAndUpdate(
+    { email: user.email },
+    {
+      $set: { email: user.email, codeHash: otpDigest(code), purpose: 'login', userId: user._id, attempts: 0, expiresAt: new Date(Date.now() + 5 * 60 * 1000) },
+      $unset: { pendingUserData: 1 },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+  await sendOtpEmail(user.email, code, user.firstName, 'login');
+};
 
 export const registerSchema = z.object({
   firstName: z.string().trim().min(2, 'First name must be at least 2 characters'),
@@ -63,7 +76,7 @@ export const sendRegistrationOtp = async (req: Request, res: Response, next: Nex
     const hashedPassword = await bcrypt.hash(password, 12);
     await OtpVerification.findOneAndUpdate(
       { email },
-      { email, codeHash: otpDigest(code), pendingUserData: { firstName, lastName, phone, hashedPassword }, attempts: 0, expiresAt: new Date(Date.now() + 5 * 60 * 1000) },
+      { $set: { email, codeHash: otpDigest(code), purpose: 'registration', pendingUserData: { firstName, lastName, phone, hashedPassword }, attempts: 0, expiresAt: new Date(Date.now() + 5 * 60 * 1000) }, $unset: { userId: 1 } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
     await sendOtpEmail(email, code, firstName);
@@ -79,7 +92,7 @@ export const verifyRegistrationOtp = async (req: Request, res: Response, next: N
       res.status(400).json({ success: false, message: 'Enter a valid email and 6-digit code' });
       return;
     }
-    const pending = await OtpVerification.findOne({ email });
+    const pending = await OtpVerification.findOne({ email, purpose: 'registration' });
     if (!pending || pending.expiresAt < new Date()) {
       if (pending) await pending.deleteOne();
       res.status(400).json({ success: false, message: "Kod muddati tugagan. Qaytadan kod so'rang" });
@@ -95,17 +108,22 @@ export const verifyRegistrationOtp = async (req: Request, res: Response, next: N
       res.status(400).json({ success: false, message: "Noto'g'ri tasdiqlash kodi! Pochtadagi 6 xonali kodni tekshiring" });
       return;
     }
-    const claim = await OtpVerification.findOneAndDelete({ _id: pending._id, codeHash: otpDigest(code), attempts: { $lt: 5 }, expiresAt: { $gt: new Date() } });
+    const claim = await OtpVerification.findOneAndDelete({ _id: pending._id, purpose: 'registration', codeHash: otpDigest(code), attempts: { $lt: 5 }, expiresAt: { $gt: new Date() } });
     if (!claim) {
       res.status(400).json({ success: false, message: "Kod muddati tugagan. Qaytadan kod so'rang" });
       return;
     }
-    const existing = await User.findOne({ $or: [{ email }, { phone: claim.pendingUserData.phone }] });
+    const data = claim.pendingUserData;
+    if (!data || !data.firstName || !data.lastName || !data.phone || !data.hashedPassword) {
+      res.status(400).json({ success: false, message: 'Registration details are missing. Request a new verification code.' });
+      return;
+    }
+    const existing = await User.findOne({ $or: [{ email }, { phone: data.phone }] });
     if (existing) {
       res.status(400).json({ success: false, message: existing.email === email ? "Bu email manzil allaqachon ro'yxatdan o'tgan" : 'Phone number is already registered' });
       return;
     }
-    const user = await User.create({ firstName: claim.pendingUserData.firstName, lastName: claim.pendingUserData.lastName, email, phone: claim.pendingUserData.phone, password: claim.pendingUserData.hashedPassword, role: 'customer', isEmailVerified: true, isActive: true });
+    const user = await User.create({ firstName: data.firstName, lastName: data.lastName, email, phone: data.phone, password: data.hashedPassword, role: 'customer', isEmailVerified: true, isActive: true });
     const accessToken = generateAccessToken(user._id, user.role);
     const refreshToken = generateRefreshToken(user._id);
     res.status(201).json({
@@ -117,33 +135,33 @@ export const verifyRegistrationOtp = async (req: Request, res: Response, next: N
 };
 
 export const googleLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const credential = typeof req.body.credential === 'string' ? req.body.credential : '';
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!credential || !clientId) {
-      res.status(401).json({ success: false, message: 'A verified Google credential is required' });
-      return;
-    }
-    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
-    const claims = ticket.getPayload();
-    if (!claims?.email || !claims.email_verified) {
-      res.status(401).json({ success: false, message: 'Google email verification failed' });
-      return;
-    }
-    const user = await User.findOne({ email: claims.email.toLowerCase() });
-    if (!user || !user.isActive) {
-      res.status(401).json({ success: false, message: 'No active STYLESTORE account is linked to this Google email' });
-      return;
-    }
-    if (user.isEmailVerified === false) { user.isEmailVerified = true; await user.save(); }
-    res.status(200).json({
-      success: true, message: 'Login successful',
-      user: { _id: user._id, firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone, address: user.address, city: user.city, role: user.role, branchId: user.branchId, isActive: user.isActive, createdAt: user.createdAt },
-      accessToken: generateAccessToken(user._id, user.role), refreshToken: generateRefreshToken(user._id),
-    });
-  } catch (error) {
-    res.status(401).json({ success: false, message: 'Google credential is invalid or expired' });
+  const credential = typeof req.body.credential === 'string' ? req.body.credential : '';
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!credential || !clientId) {
+    res.status(401).json({ success: false, message: 'A verified Google credential is required' });
+    return;
   }
+  let claims;
+  try {
+    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
+    claims = ticket.getPayload();
+  } catch {
+    res.status(401).json({ success: false, message: 'Google credential is invalid or expired' });
+    return;
+  }
+  if (!claims?.email || !claims.email_verified) {
+    res.status(401).json({ success: false, message: 'Google email verification failed' });
+    return;
+  }
+  const user = await User.findOne({ email: claims.email.toLowerCase() });
+  if (!user || !user.isActive) {
+    res.status(401).json({ success: false, message: 'No active STYLESTORE account is linked to this Google email' });
+    return;
+  }
+  try {
+    await createLoginOtp(user);
+    res.status(200).json({ success: true, requiresOtp: true, message: 'A sign-in verification code was sent to your email.', email: user.email });
+  } catch (error) { next(error); }
 };
 
 // Keep the old endpoint closed so it cannot bypass email verification.
@@ -187,31 +205,53 @@ export const login = async (req: Request, res: Response, next: NextFunction): Pr
       return;
     }
 
-    const accessToken = generateAccessToken(user._id, user.role);
-    const refreshToken = generateRefreshToken(user._id);
-
-    res.status(200).json({
-      success: true,
-      message: 'Login successful',
-      user: {
-        _id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.email,
-        phone: user.phone,
-        address: user.address,
-        city: user.city,
-        role: user.role,
-        branchId: user.branchId,
-        isActive: user.isActive,
-        createdAt: user.createdAt,
-      },
-      accessToken,
-      refreshToken,
-    });
+    await createLoginOtp(user);
+    res.status(200).json({ success: true, requiresOtp: true, message: 'A sign-in verification code was sent to your email.', email: user.email });
   } catch (error) {
     next(error);
   }
+};
+
+export const verifyLoginOtp = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const code = typeof req.body.code === 'string' ? req.body.code : '';
+    if (!z.string().email().safeParse(email).success || !/^\d{6}$/.test(code)) {
+      res.status(400).json({ success: false, message: 'Enter a valid email and 6-digit code' });
+      return;
+    }
+    const pending = await OtpVerification.findOne({ email, purpose: 'login' });
+    if (!pending || pending.expiresAt < new Date()) {
+      if (pending) await pending.deleteOne();
+      res.status(400).json({ success: false, message: 'The sign-in code expired. Request a new code.' });
+      return;
+    }
+    if (pending.attempts >= 5) {
+      await pending.deleteOne();
+      res.status(429).json({ success: false, message: 'Too many incorrect attempts. Sign in again to request a new code.' });
+      return;
+    }
+    if (!otpMatches(code, pending.codeHash)) {
+      await OtpVerification.findOneAndUpdate({ _id: pending._id, attempts: { $lt: 5 } }, { $inc: { attempts: 1 } });
+      res.status(400).json({ success: false, message: 'Incorrect verification code. Check the 6-digit code in your email.' });
+      return;
+    }
+    const claim = await OtpVerification.findOneAndDelete({ _id: pending._id, purpose: 'login', codeHash: otpDigest(code), attempts: { $lt: 5 }, expiresAt: { $gt: new Date() } });
+    if (!claim?.userId) {
+      res.status(400).json({ success: false, message: 'The sign-in code expired. Request a new code.' });
+      return;
+    }
+    const user = await User.findById(claim.userId);
+    if (!user || !user.isActive) {
+      res.status(401).json({ success: false, message: 'Account is unavailable. Contact support.' });
+      return;
+    }
+    res.status(200).json({
+      success: true, message: 'Login successful',
+      user: { _id: user._id, firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone, address: user.address, city: user.city, role: user.role, branchId: user.branchId, isActive: user.isActive, createdAt: user.createdAt },
+      accessToken: generateAccessToken(user._id, user.role), refreshToken: generateRefreshToken(user._id),
+    });
+  } catch (error) { next(error); }
 };
 
 export const refreshToken = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
